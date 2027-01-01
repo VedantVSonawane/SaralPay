@@ -1,108 +1,69 @@
 # SaralPay
 
-Open-source payroll for small Indian firms that explains every rupee. See `SRS_SaralPay.docx` for the
-requirements and [docs/phases.md](docs/phases.md) for what is built.
+[![Checks](https://github.com/VedantVSonawane/SaralPay/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/VedantVSonawane/SaralPay/actions/workflows/checks.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-Built first for Maharashtra: EPF, ESIC, Profession Tax, the Labour Welfare Fund, income tax (TDS), final
-settlement, and the State's registers and wage slip.
+**Payroll for small Indian firms that explains every rupee.** Select any amount on a pay run to see how it was worked out,
+and which dated rule it came from. Built first for Maharashtra.
 
-This is a student project in development. We checked the rules against official sources where we could, but no
-accountant has, and no filing file has been tried on a portal. Do not use it for real payroll yet. See
-[docs/rules.md](docs/rules.md) and [docs/security.md](docs/security.md). Accountants can help by answering the
-[checklist](docs/accountant-checklist.md). For a tour, follow
-[docs/walkthrough.md](docs/walkthrough.md).
+![Dashboard with the month's totals, and what to pay the government by when](docs/images/dashboard.png)
 
-## Start SaralPay
+| Every amount explains itself | Payslips |
+| --- | --- |
+| ![Pay run showing the working behind one amount](docs/images/explain.png) | ![Payslips, one card per employee](docs/images/payslips.png) |
+| **Import that lists every mistake** | **Dark mode** |
+| ![Import showing mistakes by row](docs/images/import.png) | ![Set up page in dark mode](docs/images/dark.png) |
 
-Needs Docker Desktop, about 12 GB of disk space for Docker and 4 GB of free memory. The first start builds
-Frappe and can take 15 minutes or more.
+All the people and amounts shown are made up.
 
+## What it does
+
+- **Works out pay:** EPF, ESIC, Profession Tax, Labour Welfare Fund, income tax (TDS) under both regimes, overtime, bonus and
+  final settlement with gratuity
+- **Keeps the law dated:** rates and ceilings are stored with the day they start, so an old month keeps its old rules
+- **Prepares the paperwork:** wage slips, the EPF and ESIC upload files, a bank payment list, registers and due dates
+- **Controls changes:** a pay run goes from draft to approved to paid, is locked after approval, and every change is recorded
+- **Protects accounts:** admin and accountant roles, sign-up with approval, and a code by email at each sign-in
+- **Imports employees** from Excel or CSV, and saves nothing until the whole file is right
+
+## How it is built
+
+| Part | Made with | Job |
+| --- | --- | --- |
+| [`saralpay_engine/`](saralpay_engine) | Python | All the calculations. No database or web code, so it is easy to test |
+| [`frappe_app/`](frappe_app) | Frappe, MariaDB, Redis | Saved records, roles, locking, email and the calls the screens use |
+| [`ui/`](ui) | Vue 3, Tailwind CSS | The screens. They calculate nothing themselves |
+| [`deploy/`](deploy) | Docker, Caddy | One-command setup on Windows, or on a Linux server with HTTPS |
+
+About 200 automated tests include cases worked out by hand. On every pull request, GitHub runs them, builds the whole app,
+makes a backup and restores it.
+
+## Try it
+
+Needs Windows, Docker Desktop, about 12 GB of disk space and 4 GB of free memory. The first start can take 15 minutes or
+more.
+
+    git clone https://github.com/VedantVSonawane/SaralPay
+    cd SaralPay
     powershell -ExecutionPolicy Bypass -File deploy\setup.ps1
 
-Then open http://localhost:8200. The script creates `deploy/.env` with random passwords. To start:
+Then open http://localhost:8200. [Setup](docs/setup.md) explains how to sign in, load made-up people and connect a mailbox.
+The [walkthrough](docs/walkthrough.md) is a short tour.
 
-1. Connect a mailbox, so that invitations and sign-in codes arrive. See [Accounts and email](#accounts-and-email).
-2. Sign in as `Administrator`, with `ADMIN_PASSWORD` from `deploy/.env`.
-3. On **People**, invite yourself as an admin. Use your own account from then on.
-4. On **Set up**, enter your firm and add your employees.
+To try only the calculations, with Python 3.12 or later and no Docker:
 
-The passwords are used only when the database is first created, so changing the file later does not change them.
+    pip install -e .
+    python -m saralpay_engine sample/december-2026.json --out output/december
 
-To look around with made-up people instead, set `SAMPLE_DATA=1` in `deploy/.env` before the first start. That also adds two
-sign-ins, `owner@example.com` (`OWNER_PASSWORD`) and `accountant@example.com` (`ACCOUNTANT_PASSWORD`).
-[docs/walkthrough.md](docs/walkthrough.md) is a tour of it.
+## Before using it for real pay
 
-The build uses a small working folder in your temporary files. To put it on another drive, add a line such as
-`BUILD_DIR=D:\SaralPay-build` to `deploy/.env`.
+The planned features are built, but SaralPay has not been used by a real firm. We checked the rules against official sources
+where we could. No accountant has confirmed them, and the EPF and ESIC files have not been tried on the portals.
+[What is left](docs/production.md) has the full list. Accountants can help with the [checklist](docs/accountant-checklist.md).
 
-Run the script again after changing any code. Your data is kept. From the `deploy` folder:
+## More
 
-    docker compose stop        # stop it
-    docker compose start       # start it again
-    docker compose logs web    # look for errors
+[Rules and sources](docs/rules.md) · [Security](docs/security.md) · [Hosting](docs/hosting.md) ·
+[When things break](docs/runbook.md) · [What was built when](docs/phases.md) · [Requirements (SRS)](SRS_SaralPay.docx)
 
-`docker compose down --volumes` deletes the database and everything in it.
-
-A backup is made every day in `BACKUP_DIR`. [docs/runbook.md](docs/runbook.md) shows how to test and restore one, and what
-to do when something breaks.
-
-### Add your employees
-
-On **Set up**, choose **Import from Excel or CSV** and download the template. Only a name and basic pay are needed for each
-person. Every mistake is shown with its row number, and nothing is saved until the whole file is right. An import adds up to
-500 new people and never changes anyone already there. The file has personal details, so delete it afterwards.
-
-### Accounts and email
-
-Anyone can ask for an account on the sign-in page, and it opens nothing until an admin approves it on **People**. Admins can
-also invite people there. Everyone with access enters a code sent by email each time they sign in. Admins can do everything.
-Accountants cannot approve or pay, download the bank list or tax worksheet, open the employee register, or manage people.
-
-Until you connect a mailbox, no real email is sent: every message goes to a test inbox at http://localhost:8025. To connect
-one, such as a Gmail account with an app password, run this. It sends a test email before saving anything:
-
-    powershell -ExecutionPolicy Bypass -File deploy\mail.ps1
-
-`example.com` sign-ins cannot receive real codes. `Administrator` needs no code.
-
-SaralPay is reachable only from this computer. Before anyone else uses it, follow
-[docs/hosting.md](docs/hosting.md) and [docs/production.md](docs/production.md).
-
-## Run it from the command line
-
-Needs Python 3.12 or later, but not Docker.
-
-    python -m venv .venv
-    .venv\Scripts\pip install -e ".[dev]"
-    .venv\Scripts\python -m saralpay_engine sample/december-2026.json --out output/december
-
-The output folder must be new or empty. It gets:
-
-- `payslips/`: one wage slip per employee. Open it in a browser and print to save a PDF.
-- `epf-ecr-2026-12.txt`: for the EPFO portal
-- `esic-2026-12.xls`: for the ESIC portal
-- `contributions-2026-12.txt`: totals and due dates, to compare with the challans
-
-A filing file with a problem is not written, and every problem is listed. To see that, run
-`sample/september-2026.json`, where one UAN is missing.
-
-## Test it
-
-    .venv\Scripts\python -m pytest
-    .venv\Scripts\python -m ruff check .
-
-`tests/test_frappe.py` checks sign-in, roles and locking on a running SaralPay. It adds test people and pay
-runs, so use it only on a copy started with `SAMPLE_DATA=1`:
-
-    $env:SARALPAY_URL = "http://127.0.0.1:8200"
-    .venv\Scripts\python -m pytest tests/test_frappe.py
-
-## Layout
-
-- `saralpay_engine/`: pure calculations, with no database or web code, so a Frappe app can call it
-- `saralpay_engine/rules/`: dated rates and ceilings, national and for Maharashtra
-- `frappe_app/`: the Frappe app: saved records, roles, locking and the calls the screens use
-- `ui/`: Vue screens using Frappe UI. They calculate nothing themselves
-- `deploy/`: Docker image, services and setup script
-- `tests/`: cases worked by hand
-- `sample/`: made-up data only. Never commit real employee data.
+Use made-up data only in this repository. [MIT licence](LICENSE).
