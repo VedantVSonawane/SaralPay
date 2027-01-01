@@ -52,7 +52,8 @@ fi
 case $1 in
   web)
     exec env/bin/gunicorn --chdir=sites --bind=0.0.0.0:8000 --workers=2 --threads=4 \
-      --worker-class=gthread --worker-tmp-dir=/dev/shm --timeout=120 --preload frappe.app:application ;;
+      --worker-class=gthread --worker-tmp-dir=/dev/shm --timeout=120 --preload \
+      --forwarded-allow-ips='*' frappe.app:application ;;  # only our own proxy can reach this port
   proxy) exec nginx-entrypoint.sh ;;
   worker) exec bench worker --queue short,default,long ;;
   scheduler) exec bench schedule ;;

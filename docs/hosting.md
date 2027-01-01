@@ -1,4 +1,39 @@
-# Hosting plan
+# Hosting
+
+**Suggested on 1 January 2027: Hostinger KVM 2 in Mumbai.** 2 CPUs, 8 GB of memory and a 100 GB disk, with a free weekly
+copy of the server. Prices from Hostinger's own catalogue, before tax:
+
+| Paid | First period | Each renewal |
+| --- | --- | --- |
+| Monthly | $11.99 | $24.49 |
+| Yearly | $119.88 | $203.88 |
+
+A `.in` name is $6.99 for the first year, then $9.99. A `.com` is $9.99, then $19.99.
+Hostinger's shared "web hosting" plans cannot run SaralPay: it needs a VPS, because it runs in Docker.
+
+"10 times more firms" is not only a bigger server. SaralPay holds one firm, so each firm needs its own copy.
+
+## Putting it online
+
+1. Buy the server, with the template **Ubuntu 24.04 with Docker**, and a domain.
+2. Use SSH keys, and a firewall that opens only ports 22, 80 and 443.
+3. Point the domain at the server's address.
+4. On the server: `git clone https://github.com/VedantVSonawane/SaralPay`, then `sudo SaralPay/deploy/setup.sh`.
+   It asks for the domain and a mailbox, sends a test email, makes random passwords and starts everything.
+5. Sign in as `Administrator`, and invite the owner from the People page.
+6. Keep copies of the backups on a second machine, test a restore, and point an uptime monitor at
+   `/api/method/saralpay.api.health`.
+
+To update: `git pull`, then run `setup.sh` again. It backs up first, and changes nothing if the backup fails.
+
+## How it works
+
+[Caddy](https://caddyserver.com/docs/automatic-https) gets and renews a free HTTPS certificate, and is the only part the
+internet can reach. We tried the whole setup on our own computer with a self-made certificate: `http://` is sent to
+`https://`, the sign-in cookie is marked Secure, and a visitor cannot dodge the sign-in limits by faking an address.
+Not tried yet: a real server, and a real certificate.
+
+## Other hosts we compared
 
 Compared on 1 January 2027. Nobody has signed up for anything. Prices are from each provider's own pages, before tax, and
 change often, so check them again before choosing.
@@ -18,29 +53,8 @@ SaralPay used about 0.6 GB of memory when idle. We suggest 4 GB, because buildin
 Not confirmed: which Frappe Cloud site plan allows our own app. Its page lists custom apps, but the cheapest plan may not
 include them. Ask before paying. Lightsail's price page does not show Mumbai separately.
 
-## Suggestion
+### Earlier suggestion
 
 **DigitalOcean in Bangalore, about $31 a month with daily copies**, to begin with. The tested setup runs there unchanged
 and the data stays in India. Choose Frappe Cloud instead if nobody in the team wants to look after a Linux server:
 payroll data on a server nobody updates is a real risk.
-
-"10 times more firms" is not only a bigger server. SaralPay holds one firm, so each firm needs its own copy.
-
-## HTTPS
-
-You need a domain name, a yearly cost. Then either:
-
-- **Caddy on the same server (suggested).** It [gets and renews a free certificate by itself](https://caddyserver.com/docs/automatic-https).
-  It passes requests to SaralPay on port 8200, which stays closed to the internet.
-- **Cloudflare in front.** It adds protection against floods of traffic, but Cloudflare can then read the payroll pages.
-
-## Steps, once your team has chosen
-
-1. Create the server and point the domain at it. Open only ports 80, 443 and SSH, with SSH keys and no password.
-2. Keep `SAMPLE_DATA=0`, and set `SITE_URL=https://your-domain` and real mail settings in `deploy/.env`.
-3. Start SaralPay and Caddy, and check that the sign-in cookie is marked Secure.
-4. Sign in as `Administrator`, and invite the owner from the People page.
-5. Send backups to a second place, test a restore, and point an uptime monitor at the health address.
-6. Keep a second small copy with made-up data, and try each update there first.
-
-`setup.ps1` is for Windows, so a Linux version of it is needed. Steps 1 to 6 have not been tried.

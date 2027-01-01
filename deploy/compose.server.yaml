@@ -1,0 +1,32 @@
+# Added to compose.yaml on a server that other people reach. deploy/setup.sh turns it on with COMPOSE_FILE in .env.
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Run deploy/setup.sh}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on:
+      proxy:
+        condition: service_started
+
+  proxy:
+    ports: !reset []  # only Caddy reaches SaralPay
+    environment:
+      # Believe Caddy about HTTPS and the visitor's address. Sign-in limits count wrong passwords by address.
+      TRUST_UPSTREAM_FORWARDED_PROTO: "on"
+      UPSTREAM_REAL_IP_ADDRESS: 172.30.77.0/24
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.77.0/24
+
+volumes:
+  certificates:

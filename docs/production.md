@@ -9,7 +9,7 @@ SaralPay now has the technical basics. These are what still stand between it and
 | An accountant's answers to the [checklist](accountant-checklist.md) | Your team | Wrong rules mean wrong pay and penalties. No amount of code fixes this |
 | One month beside a firm's current method, compared person by person | Your team, with a firm | The best test there is |
 | The EPF and ESIC files tried on the portals | A registered employer | Nobody has uploaded one yet |
-| [Hosting, a domain and HTTPS](hosting.md) | Your team chooses, then we build | SaralPay opens only on this computer |
+| [Hosting, a domain and HTTPS](hosting.md) | Your team buys the server and domain | The setup is ready and tried on our own computer |
 | A mailbox, connected with `deploy/mail.ps1` | Your team | Codes and invitations go to a test inbox until then |
 | Backups in a second place | Comes with hosting | The daily ones are on the same computer |
 | Someone told when it goes down | Comes with hosting | Only the dashboard shows problems now |
