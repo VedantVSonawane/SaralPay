@@ -31,6 +31,7 @@ RUN mv sites/assets assets \
     && printf 'frappe\nsaralpay\n' > apps.txt
 
 COPY --chmod=755 deploy/start.sh /usr/local/bin/saralpay
+COPY --chmod=755 deploy/backup.sh /usr/local/bin/saralpay-backup
 COPY --chown=frappe:0 pyproject.toml README.md /home/frappe/engine/
 COPY --chown=frappe:0 saralpay_engine /home/frappe/engine/saralpay_engine
 COPY --chown=frappe:0 frappe_app apps/saralpay

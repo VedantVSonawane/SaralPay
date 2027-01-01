@@ -41,12 +41,20 @@ Run the script again after changing any code. Your data is kept. From the `deplo
 
 `docker compose down --volumes` deletes the database and everything in it.
 
-Back up with `docker compose exec web bench --site payroll backup`. The backup stays inside Docker until you
-copy it out, and bank account numbers in it can only be read with the `encryption_key` from the site's
-`site_config.json`, so keep both.
+A backup is made every day in `BACKUP_DIR`. [docs/runbook.md](docs/runbook.md) shows how to test and restore one, and what
+to do when something breaks.
 
-SaralPay is reachable only from this computer. Before anyone else uses it, put HTTPS in front and read
-[docs/security.md](docs/security.md).
+### Accounts and email
+
+Admins invite people on the **People** page, or approve those who signed up themselves. Everyone with access enters a code
+sent by email each time they sign in.
+
+To begin with, no real email is sent: every message arrives in a pretend inbox at http://localhost:8025. To send real
+email, first invite an admin with a real address, then change the mail settings in `deploy/.env` as described in
+`deploy/.env.example`, and run the script again. The demo's `example.com` sign-ins cannot receive real codes.
+
+SaralPay is reachable only from this computer. Before anyone else uses it, follow
+[docs/hosting.md](docs/hosting.md) and [docs/production.md](docs/production.md).
 
 ## Run it from the command line
 

@@ -1,5 +1,6 @@
 // Calls the SaralPay app on Frappe. The signed-in session and its roles decide what is allowed.
 const base = '/api/method/saralpay.api.'
+const address = (method) => (method.startsWith('people.') ? `/api/method/saralpay.${method}` : base + method)
 
 function messageFrom(body, status) {
   try {
@@ -14,10 +15,20 @@ function messageFrom(body, status) {
   return 'SaralPay could not finish that. Try again.'
 }
 
+// A request that never ends would leave someone waiting without knowing whether their change was saved
+const limit = { call: 30_000, download: 120_000 }
+const noAnswer = (error) =>
+  new Error(
+    error.name === 'TimeoutError'
+      ? 'SaralPay took too long to answer. Refresh the page to see whether your change was saved.'
+      : 'Cannot reach SaralPay. Check that it is running.',
+  )
+
 export async function call(method, args = {}) {
-  let response
+  let response, body
   try {
-    response = await fetch(base + method, {
+    response = await fetch(address(method), {
+      signal: AbortSignal.timeout(limit.call),
       method: 'POST',
       headers: {
         Accept: 'application/json',
@@ -26,19 +37,29 @@ export async function call(method, args = {}) {
       },
       body: JSON.stringify(args),
     })
-  } catch {
-    throw new Error('Cannot reach SaralPay. Check that it is running.')
+    body = JSON.parse((await response.text()) || '{}')
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw noAnswer(error)
+    body = {}
   }
-  const body = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(messageFrom(body, response.status))
   return body.message
 }
 
 async function download(method, month, name) {
-  const response = await fetch(`${base}${method}?month=${month}`, { headers: { Accept: 'application/json' } })
-  if (!response.ok) throw new Error(messageFrom(await response.json().catch(() => ({})), response.status))
+  let response, file
+  try {
+    response = await fetch(`${base}${method}?month=${month}`, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(limit.download),
+    })
+    file = await response.blob()
+  } catch (error) {
+    throw noAnswer(error)
+  }
+  if (!response.ok) throw new Error(messageFrom(JSON.parse((await file.text()) || '{}'), response.status))
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(await response.blob())
+  link.href = URL.createObjectURL(file)
   link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
@@ -49,6 +70,10 @@ export const downloadTds = (month) => download('tds_file', month, `form-138-work
 export const downloadBankList = (month) => download('bank_file', month, `bank-payments-${month}.xls`)
 
 export async function signOut() {
-  await fetch('/api/method/logout', { method: 'POST', headers: { 'X-Frappe-CSRF-Token': window.csrf_token } })
+  await fetch('/api/method/logout', {
+    method: 'POST',
+    headers: { 'X-Frappe-CSRF-Token': window.csrf_token },
+    signal: AbortSignal.timeout(limit.call),
+  }).catch(() => {}) // the sign-in page shows whether it worked
   window.location.href = '/login?redirect-to=/saralpay'
 }

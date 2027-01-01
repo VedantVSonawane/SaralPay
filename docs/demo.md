@@ -6,6 +6,7 @@ About 7 minutes, with made-up people. The amounts below are what the demo shows 
 
 1. Start Docker Desktop and wait until http://localhost:8200 opens.
 2. Sign in as `owner@example.com`. The password is `DEMO_OWNER_PASSWORD` in `deploy/.env`. Do not show that file.
+   The sign-in code arrives in the pretend inbox at http://localhost:8025.
 3. Choose **December 2026** on the Pay run page. Imran should show a **Fix** note about his UAN.
 4. Keep a second browser window signed in as `accountant@example.com` if you want to show roles.
 

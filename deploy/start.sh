@@ -1,5 +1,5 @@
 #!/bin/bash
-# One image, several jobs: setup, web, proxy, worker, scheduler, realtime.
+# One image, several jobs: setup, web, proxy, worker, scheduler, realtime, backup.
 set -euo pipefail
 cd /home/frappe/frappe-bench
 
@@ -13,6 +13,27 @@ if [[ $1 == setup ]]; then
   bench set-config -g redis_queue redis://redis-queue:6379
   bench set-config -g redis_socketio redis://redis-queue:6379
   bench set-config -gp socketio_port 9000
+  bench set-config -g host_name "$SITE_URL"  # used in the links that emails contain
+  python3 - <<'PY'
+import json, os
+path = "sites/common_site_config.json"
+config = json.load(open(path))
+login = os.environ.get("MAIL_LOGIN", "")
+config.update(
+    mail_server=os.environ["MAIL_SERVER"],
+    mail_port=int(os.environ["MAIL_PORT"]),
+    mail_login=login,
+    mail_password=os.environ.get("MAIL_PASS", ""),
+    auto_email_id=os.environ.get("MAIL_FROM") or login,
+    email_sender_name="SaralPay",
+    always_use_account_email_id_as_sender=1,
+    always_use_account_name_as_sender_name=1,
+    use_tls=int(os.environ["MAIL_PORT"] == "587"),
+    use_ssl=int(os.environ["MAIL_PORT"] == "465"),
+    disable_mail_smtp_authentication=int(not login),
+)
+json.dump(config, open(path, "w"), indent=1)
+PY
   # The marker is written once the first setup has finished. After that, never recreate the site.
   if [[ -f sites/payroll/.set-up ]]; then
     bench --site payroll migrate
@@ -35,6 +56,7 @@ case $1 in
   proxy) exec nginx-entrypoint.sh ;;
   worker) exec bench worker --queue short,default,long ;;
   scheduler) exec bench schedule ;;
+  backup) shift; exec saralpay-backup "$@" ;;
   realtime) exec node apps/frappe/socketio.js ;;
   *) exec "$@" ;;
 esac

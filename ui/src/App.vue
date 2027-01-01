@@ -1,18 +1,21 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Button, FrappeUIProvider } from 'frappe-ui'
 import Onboarding from './views/Onboarding.vue'
 import Dashboard from './views/Dashboard.vue'
 import Attendance from './views/Attendance.vue'
 import PayRun from './views/PayRun.vue'
+import People from './views/People.vue'
+import Profile from './views/Profile.vue'
 import Salary from './views/Salary.vue'
 import Payslips from './views/Payslips.vue'
 import Settlement from './views/Settlement.vue'
 import Registers from './views/Registers.vue'
 import { signOut } from './api'
-import { load, store, unsaved } from './store'
+import { isAdmin, load, store, unsaved } from './store'
 
-const views = { Dashboard, 'Set up': Onboarding, Attendance, 'Pay run': PayRun, Payslips, 'Final settlement': Settlement, Registers, 'Salary check': Salary }
+const views = { Dashboard, 'Set up': Onboarding, Attendance, 'Pay run': PayRun, Payslips, 'Final settlement': Settlement, Registers, 'Salary check': Salary, People, 'My profile': Profile }
+const shown = computed(() => Object.keys(views).filter((name) => name !== 'People' || isAdmin.value))
 const page = ref('Dashboard')
 
 const warn = (event) => unsaved.value && event.preventDefault()
@@ -29,7 +32,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
       <nav class="flex gap-1 overflow-x-auto bg-[#0F172A] p-3 md:w-56 md:shrink-0 md:flex-col" aria-label="Main">
         <div class="mr-3 px-2 py-1 text-lg font-bold text-white">SaralPay</div>
         <button
-          v-for="(_, name) in views"
+          v-for="name in shown"
           :key="name"
           class="whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm text-slate-300 hover:bg-white/10"
           :class="page === name && '!bg-[#1E40AF] !text-white'"

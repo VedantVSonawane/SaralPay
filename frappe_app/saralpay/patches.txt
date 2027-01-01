@@ -2,3 +2,4 @@
 
 [post_model_sync]
 execute:from saralpay.install import secure_sign_in; secure_sign_in()
+execute:from saralpay.install import open_sign_up; open_sign_up()
