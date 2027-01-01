@@ -1,0 +1,167 @@
+<script setup>
+import { reactive, ref } from 'vue'
+import { Button, FormControl, toast } from 'frappe-ui'
+import { leavingReasons } from '../reasons'
+import { act, inr, isAdmin, store } from '../store'
+
+const firm = reactive({
+  ...store.state.firm,
+  epf_registered: Boolean(store.state.firm.epf_registered),
+  esic_registered: Boolean(store.state.firm.esic_registered),
+})
+const firmError = ref('')
+const person = ref(null)
+const error = ref('')
+const form = ref(null)
+const working = ref(false)
+
+async function attempt(message, work, errorRef) {
+  working.value = true
+  errorRef.value = ''
+  try {
+    await work()
+    toast.success(message)
+    return true
+  } catch (e) {
+    errorRef.value = e.message
+    return false
+  } finally {
+    working.value = false
+  }
+}
+const saveFirm = () => attempt('Firm details saved', () => act('save_firm', { firm: { ...firm } }), firmError)
+
+const blank = {
+  employee_name: '', epf_member: true, eps_member: true, epf_on_actual_wages: false, has_disability: false,
+  esic_covered_at_period_start: 'Not recorded', bank_last4: '', esic_leaving_reason: '',
+}
+const bankAgain = ref('')
+const checks = ['epf_member', 'eps_member', 'epf_on_actual_wages', 'has_disability']
+function edit(existing) {
+  person.value = { ...blank, ...existing, bank_account: '' }
+  person.value.esic_leaving_reason ||= ''
+  bankAgain.value = ''
+  for (const key of checks) person.value[key] = Boolean(person.value[key])
+  for (const [key] of pay) person.value[key] ||= ''
+  error.value = ''
+  setTimeout(() => form.value?.scrollIntoView({ behavior: 'smooth' }))
+}
+async function save() {
+  if (person.value.bank_account && person.value.bank_account !== bankAgain.value) {
+    error.value = 'The two bank account numbers do not match.'
+    return
+  }
+  const p = { ...person.value }
+  for (const [key] of pay) p[key] = Number(p[key]) || 0
+  if (await attempt(`${p.employee_name} saved`, () => act('save_employee', { employee: p }), error)) person.value = null
+}
+const listError = ref('')
+const removing = ref('')
+async function remove(p) {
+  await attempt(`${p.employee_name} removed`, () => act('remove_employee', { employee: p.id }), listError)
+  removing.value = ''
+}
+const fields = [
+  ['employee_name', 'Full name, as on the UAN'], ['family_name', 'Father’s or spouse’s name'], ['designation', 'Designation'],
+  ['date_of_birth', 'Date of birth', 'date'], ['joined_on', 'Joined on', 'date'], ['left_on', 'Last working day', 'date'],
+  ['uan', 'UAN (12 digits)'], ['esic_number', 'ESIC number (10 digits)'], ['ifsc', 'IFSC of the bank branch'],
+]
+const pay = [
+  ['basic', 'Basic (₹ a month)'], ['da', 'Dearness allowance (₹)'], ['hra', 'HRA (₹)'],
+  ['special', 'Special allowance (₹)'], ['advance_outstanding', 'Advance outstanding (₹)'], ['advance_instalment', 'Monthly instalment (₹)'],
+]
+const covered = [
+  { label: 'Not recorded', value: 'Not recorded' }, { label: 'Yes', value: 'Yes' }, { label: 'No', value: 'No' },
+]
+</script>
+
+<template>
+  <div class="space-y-4">
+    <form class="card" @submit.prevent="saveFirm">
+      <h2 class="mb-3 font-semibold">Your firm</h2>
+      <p v-if="!isAdmin" class="mb-3 text-sm text-slate-600">Only an admin can change these.</p>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <FormControl v-model="firm.firm_name" label="Firm name" :disabled="!isAdmin" />
+        <FormControl v-model="firm.address" label="Address" :disabled="!isAdmin" />
+        <FormControl v-model="firm.headcount" type="number" min="0" label="People working in the firm" :disabled="!isAdmin" />
+        <FormControl
+          v-model="firm.epf_rate"
+          type="select"
+          label="EPF rate"
+          :options="[{ label: '12%', value: '12' }, { label: '10%', value: '10' }]"
+          :disabled="!isAdmin"
+        />
+        <FormControl v-model="firm.epf_registered" type="checkbox" label="Registered for EPF" :disabled="!isAdmin" />
+        <FormControl v-model="firm.esic_registered" type="checkbox" label="Registered for ESIC" :disabled="!isAdmin" />
+      </div>
+      <p v-if="firmError" role="alert" class="mt-3 text-sm text-red-700">{{ firmError }}</p>
+      <Button v-if="isAdmin" class="mt-4" type="submit" label="Save firm details" :disabled="working" />
+    </form>
+
+    <section class="card">
+      <div class="mb-2 flex items-center justify-between gap-3">
+        <h2 class="font-semibold">Employees</h2>
+        <Button label="Add employee" @click="edit()" />
+      </div>
+      <p class="mb-2 text-sm text-slate-600">Changes do not affect pay runs that are already approved or paid.</p>
+      <p v-if="listError" role="alert" class="note note-fix mb-2">{{ listError }}</p>
+      <p v-if="!store.state.employees.length" class="text-sm text-slate-600">No employees yet.</p>
+      <div v-for="p in store.state.employees" :key="p.id" class="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] py-2 text-sm">
+        <div>
+          <div class="font-medium">{{ p.employee_name }}</div>
+          <div class="text-slate-600">
+            {{ p.designation || 'No designation' }}, basic {{ inr(p.basic) }}<span v-if="p.left_on">, last day {{ p.left_on }}</span>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <Button :label="`Edit ${p.employee_name}`" @click="edit(p)">Edit</Button>
+          <template v-if="isAdmin">
+            <Button v-if="removing !== p.id" :label="`Remove ${p.employee_name}`" @click="removing = p.id">Remove</Button>
+            <template v-else>
+              <Button theme="red" variant="solid" label="Remove permanently" :disabled="working" @click="remove(p)" />
+              <Button label="Keep" @click="removing = ''" />
+            </template>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <form v-if="person" ref="form" class="card" @submit.prevent="save">
+      <h2 class="mb-3 font-semibold">{{ person.id ? `Edit ${person.employee_name}` : 'New employee' }}</h2>
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <FormControl v-for="[key, label, type] in fields" :key="key" v-model="person[key]" :label="label" :type="type || 'text'" />
+        <FormControl
+          v-model="person.bank_account"
+          label="Bank account number"
+          autocomplete="off"
+          :placeholder="person.bank_last4 ? `Saved, ending ${person.bank_last4}. Type to replace` : ''"
+        />
+        <FormControl v-if="person.bank_account" v-model="bankAgain" label="Bank account number again" autocomplete="off" />
+        <FormControl
+          v-if="person.left_on"
+          v-model="person.esic_leaving_reason"
+          type="select"
+          label="Why they left, for ESIC"
+          :options="leavingReasons"
+        />
+      </div>
+      <h3 class="mb-2 mt-5 text-sm font-semibold">Monthly pay and advance</h3>
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <FormControl v-for="[key, label] in pay" :key="key" v-model="person[key]" :label="label" type="number" min="0" step="any" />
+      </div>
+      <h3 class="mb-2 mt-5 text-sm font-semibold">EPF and ESIC</h3>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <FormControl v-model="person.epf_member" type="checkbox" label="EPF member" />
+        <FormControl v-model="person.eps_member" type="checkbox" label="Pension (EPS) member" />
+        <FormControl v-model="person.epf_on_actual_wages" type="checkbox" label="Contribute on full wages, above the ceiling" />
+        <FormControl v-model="person.has_disability" type="checkbox" label="Person with disability (higher ESIC ceiling)" />
+        <FormControl v-model="person.esic_covered_at_period_start" type="select" label="Covered by ESIC on the last 1 April or 1 October?" :options="covered" />
+      </div>
+      <p v-if="error" role="alert" class="mt-3 text-sm text-red-700">{{ error }}</p>
+      <div class="mt-4 flex gap-2">
+        <Button class="brand" variant="solid" type="submit" label="Save employee" :disabled="working" />
+        <Button label="Cancel" @click="person = null" />
+      </div>
+    </form>
+  </div>
+</template>

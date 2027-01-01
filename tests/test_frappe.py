@@ -1,0 +1,298 @@
+"""Sign-in, saving, roles and locking, tested against a running SaralPay with demo data.
+
+Uses far-off months and its own employees, and leaves them behind, so run it only on a demo copy:
+    $env:SARALPAY_URL = "http://127.0.0.1:8200"; python -m pytest tests/test_frappe.py
+"""
+
+import io
+import json
+import os
+import random
+import re
+import zipfile
+from http.cookiejar import CookieJar
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.parse import quote
+from urllib.request import HTTPCookieProcessor, Request, build_opener
+
+import pytest
+
+URL = os.environ.get("SARALPAY_URL")
+pytestmark = pytest.mark.skipif(not URL, reason="Set SARALPAY_URL to test a running demo")
+ENV = Path(__file__).parent.parent / "deploy" / ".env"
+
+
+class Person:
+    def __init__(self, email=None, password=None):
+        self.opener = build_opener(HTTPCookieProcessor(CookieJar()))
+        self.token = ""
+        if email:
+            status, _ = self.request("/api/method/login", {"usr": email, "pwd": password})
+            assert status == 200
+            page = self.request("/saralpay")[1].decode()
+            self.token = re.search(r'csrf_token = "(\w+)"', page)[1]
+
+    def request(self, path, data=None, method=None):
+        body = None if data is None else json.dumps(data).encode()
+        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+        if self.token:
+            headers["X-Frappe-CSRF-Token"] = self.token
+        try:
+            with self.opener.open(Request(URL + path, body, headers, method=method), timeout=30) as r:
+                return r.status, r.read()
+        except HTTPError as error:
+            return error.code, error.read()
+
+    def call(self, name, **data):
+        status, body = self.request(f"/api/method/saralpay.api.{name}", data)
+        return status, json.loads(body)
+
+    def ok(self, name, **data):
+        status, body = self.call(name, **data)
+        assert status == 200, body.get("_server_messages") or body
+        return body["message"]
+
+    def refused(self, name, text="", **data):
+        status, body = self.call(name, **data)
+        assert status in (403, 409, 417), body
+        assert text in str(body), body
+
+
+@pytest.fixture(scope="module")
+def passwords():
+    return dict(line.split("=", 1) for line in ENV.read_text().splitlines() if "=" in line)
+
+
+@pytest.fixture(scope="module")
+def owner(passwords):
+    person = Person("owner@example.com", passwords["DEMO_OWNER_PASSWORD"])
+    # An interrupted test run can leave a month approved, which blocks approving another
+    _, body = person.request('/api/resource/SaralPay%20Pay%20Run?filters={"status":"Approved"}')
+    for run in json.loads(body)["data"]:
+        version = person.ok("get_state", month=run["name"])["version"]
+        person.ok("change_status", month=run["name"], action="return_to_draft", version=version)
+    return person
+
+
+@pytest.fixture(scope="module")
+def accountant(passwords):
+    return Person("accountant@example.com", passwords["DEMO_ACCOUNTANT_PASSWORD"])
+
+
+def month_after(month):
+    year, number = map(int, month.split("-"))
+    return f"{year + number // 12}-{number % 12 + 1:02}"
+
+
+@pytest.fixture
+def month(owner):
+    """A month nobody has used, with its own employee who works only in that month."""
+    for _ in range(50):
+        year, number = random.randint(2040, 2098), random.randint(1, 12)
+        chosen = f"{year}-{number:02}"
+        states = [owner.ok("get_state", month=m) for m in (chosen, month_after(chosen))]
+        # Someone who left the month before would also have to be reported
+        if not any(s["version"] or s["esic_leavers"] for s in states):
+            return chosen
+    raise AssertionError("No unused month found")
+
+
+def add_person(who, month, **fields):
+    number = str(random.randint(10**9, 10**10 - 1))
+    employee = {
+        "employee_name": "Test Person",
+        "date_of_birth": "2015-01-01",
+        "joined_on": f"{month}-01",
+        "left_on": f"{month}-28",
+        "uan": f"10{number}",
+        "esic_number": number,
+        "basic": 20000,
+        "advance_outstanding": 1500,
+        "advance_instalment": 1000,
+        **fields,
+    }
+    state = who.ok("save_employee", employee=employee, month=month)
+    return next(p["id"] for p in state["employees"] if p["uan"] == employee["uan"])
+
+
+def prepare(who, month):
+    """The demo employees are in every month; give Imran a UAN so the run can be approved."""
+    state = who.ok("get_state", month=month)
+    for p in state["employees"]:
+        if p["id"] in state["in_month"] and not p["uan"]:
+            who.ok("save_employee", employee={"id": p["id"], "uan": "100000000003"}, month=month)
+
+
+def test_guests_see_only_the_sign_in_page():
+    guest = Person()
+    page = guest.request("/saralpay")[1].decode()
+    assert "csrf_token =" not in page or "/assets/saralpay/ui/" not in page
+    assert guest.call("get_state", month="2026-10")[0] == 403
+    assert guest.request("/api/resource/SaralPay%20Employee")[0] == 403
+
+
+def test_wrong_password_is_refused():
+    assert Person().request("/api/method/login", {"usr": "nobody@example.com", "pwd": "x"})[0] == 401
+
+
+def test_entries_are_saved_and_bad_ones_are_not(accountant, month):
+    person = add_person(accountant, month)
+    first = accountant.ok("save_entries", month=month, entries={person: {"unpaid_days": 1.5}}, version="")
+    assert accountant.ok("get_state", month=month)["entries"][person]["unpaid_days"] == 1.5
+    accountant.refused(
+        "save_entries",
+        "unpaid days",
+        month=month,
+        entries={person: {"unpaid_days": 40}},
+        version=first["version"],
+    )
+    assert accountant.ok("get_state", month=month)["entries"][person]["unpaid_days"] == 1.5
+    accountant.refused("save_entries", "Someone else", month=month, entries={}, version="old")
+
+
+def test_bank_account_is_never_sent_back(accountant, month):
+    person = add_person(accountant, month, bank_account="999988887777")
+    everything = json.dumps(accountant.ok("get_state", month=month))
+    assert "999988887777" not in everything and '"bank_last4": "7777"' in everything
+    accountant.ok("save_employee", employee={"id": person, "designation": "Clerk"}, month=month)
+    saved = next(p for p in accountant.ok("get_state", month=month)["employees"] if p["id"] == person)
+    assert (saved["bank_last4"], saved["designation"]) == ("7777", "Clerk")
+    raw = accountant.request(f"/api/resource/SaralPay%20Employee/{person}")[1].decode()
+    assert "999988887777" not in raw
+
+
+def test_accountant_cannot_do_admin_work(accountant, month):
+    person = add_person(accountant, month)
+    prepare(accountant, month)
+    version = accountant.ok("save_entries", month=month, entries={person: {"bonus": 1}}, version="")[
+        "version"
+    ]
+    accountant.refused("change_status", month=month, action="approve", version=version)
+    accountant.refused("save_firm", firm={"firm_name": "X"}, month=month)
+    accountant.refused("remove_employee", employee=person, month=month)
+    # Nor by going around the screens
+    path = f"/api/resource/SaralPay%20Pay%20Run/{month}"
+    assert accountant.request(path, {"status": "Approved"}, "PUT")[0] >= 400
+    assert accountant.ok("get_state", month=month)["status"] == "Draft"
+
+
+def test_approve_lock_pay_and_history(owner, accountant, month):
+    person = add_person(owner, month)
+    state = owner.ok("save_entries", month=month, entries={person: {"bonus": 500}}, version="")
+    if any(w["blocking"] for s in state["result"]["payslips"] for w in s["warnings"]):
+        owner.refused(
+            "change_status", "Fix the marked", month=month, action="approve", version=state["version"]
+        )
+        prepare(owner, month)
+    owner.refused("files", "Approve", month=month)
+
+    state = owner.ok("change_status", month=month, action="approve", version=state["version"])
+    assert state["status"] == "Approved"
+    slip = next(s for s in state["result"]["payslips"] if s["id"] == person)
+    owner.refused("save_entries", "locked", month=month, entries={}, version=state["version"])
+
+    # Locked against Frappe's own API too, even for the admin
+    path = f"/api/resource/SaralPay%20Pay%20Run/{month}"
+    for change in ({"entries": []}, {"status": "Draft"}, {"result": "{}"}, {"approved_by": "Guest"}):
+        assert owner.request(path, change, "PUT")[0] >= 400, change
+    assert owner.request(path, method="DELETE")[0] >= 400
+
+    # Later changes to the employee leave the approved payslip alone
+    owner.ok("save_employee", employee={"id": person, "basic": 99000}, month=month)
+    after = owner.ok("get_state", month=month)
+    assert next(s for s in after["result"]["payslips"] if s["id"] == person) == slip
+
+    status, content = owner.request(f"/api/method/saralpay.api.files?month={quote(month)}")
+    names = zipfile.ZipFile(io.BytesIO(content)).namelist()
+    assert status == 200 and f"epf-ecr-{month}.txt" in names and f"payslips/{month}-{person}.html" in names
+    assert "Test Person" in accountant.ok("payslip", month=month, employee=person)
+
+    state = owner.ok("change_status", month=month, action="mark_paid", version=after["version"])
+    assert state["status"] == "Paid"
+    left = next(p for p in state["employees"] if p["id"] == person)["advance_outstanding"]
+    assert left == 500  # 1500 less the 1000 recovered
+    owner.refused("change_status", month=month, action="mark_paid", version=state["version"])
+    owner.refused("change_status", month=month, action="return_to_draft", version=state["version"])
+    owner.refused("remove_employee", "approved pay run", employee=person, month=month)
+
+    state = accountant.ok("save_challans", month=month, epf_challan="TRRN1", esic_challan="C1")
+    assert (state["epf_challan"], state["esic_challan"]) == ("TRRN1", "C1")
+    assert [(e["who"], e["to"]) for e in state["history"]] == [
+        ("Demo Owner", "Paid"),
+        ("Demo Owner", "Approved"),
+    ]
+
+
+def test_reopen_returns_to_an_editable_draft(owner, month):
+    person = add_person(owner, month)
+    prepare(owner, month)
+    state = owner.ok("save_entries", month=month, entries={person: {"bonus": 1}}, version="")
+    state = owner.ok("change_status", month=month, action="approve", version=state["version"])
+    state = owner.ok("change_status", month=month, action="return_to_draft", version=state["version"])
+    assert state["status"] == "Draft"
+    state = owner.ok("save_entries", month=month, entries={person: {"bonus": 2}}, version=state["version"])
+    assert state["entries"][person]["bonus"] == 2
+
+
+def test_bank_list_is_admin_only_and_locked_at_approval(owner, accountant, month):
+    xlrd = pytest.importorskip("xlrd")
+    person = add_person(
+        owner, month, employee_name="Bank Person", bank_account="0099 8888 7777", ifsc="test0000009"
+    )
+    add_person(owner, month, employee_name="Cash Person")
+    prepare(owner, month)
+    path = f"/api/method/saralpay.api.bank_file?month={month}"
+    state = owner.ok("save_entries", month=month, entries={person: {"bonus": 1}}, version="")
+    assert ("Cash Person", "No bank account number") in [
+        (u["name"], u["reason"]) for u in state["bank"]["unlisted"]
+    ]
+    assert owner.request(path)[0] == 417  # still a draft
+    owner.refused("save_employee", "IFSC", employee={"id": person, "ifsc": "WRONG"}, month=month)
+
+    state = owner.ok("change_status", month=month, action="approve", version=state["version"])
+    # Someone changes the account after approval
+    accountant.ok("save_employee", employee={"id": person, "bank_account": "666666666666"}, month=month)
+    assert accountant.request(path)[0] == 403
+    for who in (owner, accountant):
+        raw = who.request(f"/api/resource/SaralPay%20Pay%20Run/{month}")[1].decode()
+        assert "009988887777" not in raw
+    assert (
+        owner.request(f"/api/resource/SaralPay%20Pay%20Run/{month}", {"bank_details": "x"}, "PUT")[0] >= 400
+    )
+
+    status, content = owner.request(path)
+    assert status == 200
+    sheet = xlrd.open_workbook(file_contents=content).sheet_by_index(0)
+    rows = [sheet.row_values(i) for i in range(1, sheet.nrows)]
+    slip = next(s for s in state["result"]["payslips"] if s["id"] == person)
+    assert ["009988887777", "TEST0000009", float(slip["net"])] in [r[2:5] for r in rows]
+    assert round(sum(r[4] for r in rows), 2) == float(state["bank"]["total"])
+    owner.ok("change_status", month=month, action="return_to_draft", version=state["version"])
+
+
+def test_esic_leaver_is_reported_the_month_after(owner, month):
+    xlrd = pytest.importorskip("xlrd")
+    after = month_after(month)
+    person = add_person(owner, month, employee_name="Leaver Person")
+    prepare(owner, month)
+    assert owner.ok("get_state", month=month)["esic_leavers"] == []
+    state = owner.ok("get_state", month=after)
+    assert [(x["id"], x["reason"]) for x in state["esic_leavers"]] == [(person, "")]
+    owner.refused(
+        "change_status", "choose why they left", month=after, action="approve", version=state["version"]
+    )
+
+    saved = owner.ok(
+        "save_employee", employee={"id": person, "esic_leaving_reason": "Left service"}, month=after
+    )
+    assert saved["esic_leavers"][0]["problems"] == []
+    state = owner.ok(
+        "change_status", month=after, action="approve", version=owner.ok("get_state", month=after)["version"]
+    )
+    content = owner.request(f"/api/method/saralpay.api.files?month={after}")[1]
+    workbook = zipfile.ZipFile(io.BytesIO(content)).read(f"esic-{after}.xls")
+    sheet = xlrd.open_workbook(file_contents=workbook).sheet_by_index(0)
+    row = next(r for r in map(sheet.row_values, range(sheet.nrows)) if r[1] == "Leaver Person")
+    assert row[2:] == ["0", "0", "2", f"28/{month[5:]}/{month[:4]}"]
+    owner.ok("change_status", month=after, action="return_to_draft", version=state["version"])

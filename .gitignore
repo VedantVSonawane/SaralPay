@@ -8,4 +8,5 @@ dist/
 .env
 # Real payroll data must never reach Git (SRS: Privacy)
 /private/
+/output/
 ~$*

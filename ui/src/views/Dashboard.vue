@@ -1,0 +1,129 @@
+<script setup>
+import { computed, reactive, ref } from 'vue'
+import { Badge, Button, FormControl, toast } from 'frappe-ui'
+import { downloadBankList, downloadFiles } from '../api'
+import { act, inr, isAdmin, locked, needFixing, people, result, status, store } from '../store'
+
+defineEmits(['go'])
+const downloading = ref(false)
+const totals = computed(() => result.value?.totals)
+const show = (key) => (totals.value ? inr(totals.value[key]) : '–')
+const due = computed(
+  () =>
+    result.value &&
+    new Date(result.value.due_date + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
+)
+const bank = computed(() => store.state.bank)
+async function download(get) {
+  downloading.value = true
+  try {
+    await get(store.month)
+  } catch (error) {
+    toast.error(error.message)
+  }
+  downloading.value = false
+}
+
+const challans = reactive({ epf_challan: store.state.epf_challan, esic_challan: store.state.esic_challan })
+async function saveChallans() {
+  try {
+    await act('save_challans', { ...challans })
+    toast.success('Challan numbers saved')
+  } catch (error) {
+    toast.error(error.message)
+  }
+}
+</script>
+
+<template>
+  <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="card">
+      <p class="text-sm text-slate-600">Net pay</p>
+      <p class="text-2xl font-bold">{{ show('net') }}</p>
+      <p class="text-xs text-slate-600">{{ people.length }} employees, {{ store.month }}</p>
+    </div>
+    <div class="card">
+      <p class="text-sm text-slate-600">Deducted from employees</p>
+      <p class="text-2xl font-bold">{{ show('deducted') }}</p>
+      <p class="text-xs text-slate-600">EPF, ESIC and advances</p>
+    </div>
+    <div class="card">
+      <p class="text-sm text-slate-600">Employer contributions</p>
+      <p class="text-2xl font-bold">{{ show('employer') }}</p>
+      <p class="text-xs text-slate-600">On top of pay</p>
+    </div>
+    <div class="card">
+      <p class="mb-2 text-sm text-slate-600">Pay run</p>
+      <Badge size="lg" :theme="locked ? 'green' : 'orange'" :label="status" />
+      <p v-if="needFixing" class="mt-2 text-xs text-red-700">{{ needFixing }} to fix before approval</p>
+    </div>
+  </div>
+  <Button class="brand my-4" variant="solid" label="Open pay run" @click="$emit('go', 'Pay run')" />
+  <section v-if="result" class="card">
+    <h2 class="font-semibold">Payslips and filing files</h2>
+    <p class="mb-3 text-sm text-slate-600">
+      One ZIP with payslips, the EPF ECR, the ESIC file and contribution totals. EPF and ESIC are due by {{ due }}.
+    </p>
+    <ul v-if="result.filing_problems.length" class="mb-3 space-y-2">
+      <li v-for="problem in result.filing_problems" :key="problem" class="note note-fix">{{ problem }}</li>
+    </ul>
+    <p v-for="w in result.warnings" :key="w.code" class="note note-check mb-3">{{ w.message }}</p>
+    <Button label="Download ZIP" :disabled="!locked || downloading" :loading="downloading" @click="download(downloadFiles)" />
+    <p v-if="!locked" class="mt-2 text-sm text-slate-600">Available after the pay run is approved.</p>
+    <p v-else-if="result.filing_problems.length" class="mt-2 text-sm text-red-700">
+      A filing file with a problem is left out of the ZIP.
+    </p>
+  </section>
+  <section v-if="result" class="card mt-4">
+    <h2 class="font-semibold">Bank payment list</h2>
+    <p v-if="!bank" class="text-sm text-slate-600">
+      This pay run was approved before SaralPay made bank payment lists.
+    </p>
+    <template v-else>
+      <p class="mb-3 text-sm text-slate-600">
+        {{ bank.count }} {{ bank.count === 1 ? 'person' : 'people' }} by bank transfer, {{ inr(bank.total) }} in total. SaralPay
+        does not move money: use the Excel file to make the payments at your bank.
+      </p>
+      <div v-if="bank.unlisted.length" class="note note-check mb-3">
+        <p class="font-medium">Not in the list. Add their bank details before approval, or pay them another way:</p>
+        <p v-for="(u, i) in bank.unlisted" :key="i">{{ u.name }}, {{ inr(u.amount) }}: {{ u.reason }}</p>
+      </div>
+      <p v-for="check in bank.checks" :key="check" class="note note-check mb-3">{{ check }}</p>
+      <Button
+        v-if="isAdmin"
+        label="Download bank list"
+        :disabled="!locked || downloading || !bank.count"
+        @click="download(downloadBankList)"
+      />
+      <p v-if="!isAdmin" class="text-sm text-slate-600">Only an admin can download it, because it has full account numbers.</p>
+      <p v-else-if="!locked" class="mt-2 text-sm text-slate-600">
+        Available after approval, which also locks the bank details used.
+      </p>
+      <p v-else class="mt-2 text-sm text-slate-600">
+        Uses the bank details as they were at approval. The file has full account numbers, so delete it once you have paid.
+      </p>
+    </template>
+  </section>
+  <section v-if="locked" class="card mt-4">
+    <h2 class="mb-2 font-semibold">Challan numbers</h2>
+    <p class="mb-3 text-sm text-slate-600">Record these after paying on the EPFO and ESIC portals.</p>
+    <div class="flex flex-wrap items-end gap-3">
+      <FormControl v-model="challans.epf_challan" label="EPF challan (TRRN)" />
+      <FormControl v-model="challans.esic_challan" label="ESIC challan number" />
+      <Button label="Save numbers" @click="saveChallans" />
+    </div>
+  </section>
+  <section v-if="result?.firm_charges.length" class="card mt-4">
+    <h2 class="mb-2 font-semibold">Worked out on the firm's totals</h2>
+    <div v-for="line in result.firm_charges" :key="line.code" class="flex justify-between gap-4 border-t border-[#E2E8F0] py-2 text-sm">
+      <div>{{ line.label }}<p class="text-xs text-slate-600">{{ line.why }}</p></div>
+      <span class="num">{{ inr(line.amount) }}</span>
+    </div>
+  </section>
+  <section v-if="store.state.history.length" class="card mt-4">
+    <h2 class="mb-2 font-semibold">History</h2>
+    <p v-for="(event, i) in store.state.history" :key="i" class="border-t border-[#E2E8F0] py-2 text-sm">
+      {{ event.when }}: {{ event.who }} changed this pay run from {{ event.from.toLowerCase() }} to {{ event.to.toLowerCase() }}.
+    </p>
+  </section>
+</template>

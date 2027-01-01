@@ -1,37 +1,14 @@
-"""Run a payroll from a JSON file: python -m saralpay_engine sample/september-2026.json"""
+"""Run a payroll from a JSON file, and optionally write payslips and filing files."""
 
-import json
+import argparse
 import sys
 from datetime import date
-from decimal import Decimal
+from pathlib import Path
 
-from .models import Advance, Employee, Firm, MonthInput, PayItem, PayrollRun, Period
+from .models import PayrollRun
 from .money import inr
-from .payroll import calculate_run
-
-
-def _items(rows) -> tuple[PayItem, ...]:
-    return tuple(PayItem(**row) for row in rows)
-
-
-def _employee(row: dict) -> Employee:
-    dates = {k: date.fromisoformat(row[k]) for k in ("date_of_birth", "joined_on", "left_on") if row.get(k)}
-    return Employee(**{**row, **dates, "salary": _items(row["salary"])})
-
-
-def _month(row: dict) -> MonthInput:
-    advances = tuple(Advance(**a) for a in row.get("advances", ()))
-    return MonthInput(**{**row, "extras": _items(row.get("extras", ())), "advances": advances})
-
-
-def load_run(text: str) -> PayrollRun:
-    data = json.loads(text, parse_float=Decimal)
-    return calculate_run(
-        Firm(**data["firm"]),
-        [_employee(row) for row in data["employees"]],
-        {key: _month(row) for key, row in data.get("months", {}).items()},
-        Period(**data["period"]),
-    )
+from .output import build_files, write_files
+from .payload import load_run
 
 
 def render(run: PayrollRun) -> str:
@@ -48,7 +25,7 @@ def render(run: PayrollRun) -> str:
             out.append(f"  {'FIX BEFORE FILING' if row.blocking else 'CHECK'}: {row.message}")
 
     for slip in run.payslips:
-        out.append(f"\n{slip.employee_name} ({slip.employee_id}), {slip.paid_days} paid days")
+        out.append(f"\n{slip.employee.name} ({slip.employee.id}), {slip.paid_days} paid days")
         lines("Earnings", slip.earnings)
         lines("Basis", (slip.statutory_wages,))
         lines("Deductions", slip.deductions)
@@ -66,13 +43,24 @@ def render(run: PayrollRun) -> str:
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print(__doc__, file=sys.stderr)
-        return 2
+    parser = argparse.ArgumentParser(prog="python -m saralpay_engine", description=__doc__)
+    parser.add_argument("payroll", type=Path, help="JSON file, such as sample/october-2026.json")
+    parser.add_argument("--out", type=Path, help="new or empty folder for payslips and filing files")
+    parser.add_argument(
+        "--issued", type=date.fromisoformat, default=date.today(), help="payslip date, YYYY-MM-DD"
+    )
+    args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    with open(sys.argv[1], encoding="utf-8") as file:
-        print(render(load_run(file.read())))
-    return 0
+    run = load_run(args.payroll.read_text(encoding="utf-8"))
+    print(render(run))
+    if not args.out:
+        return 0
+    files, blocked = build_files(run, args.issued)
+    write_files(args.out, files)
+    print(f"\nWrote {len(files)} files to {args.out}")
+    for message in blocked:
+        print(f"NOT WRITTEN: {message}")
+    return 1 if blocked else 0
 
 
 if __name__ == "__main__":

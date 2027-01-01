@@ -1,0 +1,79 @@
+{
+ "actions": [],
+ "creation": "2027-01-01 12:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "employee",
+  "unpaid_days",
+  "overtime_hours",
+  "bonus",
+  "arrears",
+  "reimbursement",
+  "esic_zero_days_reason"
+ ],
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Employee",
+   "options": "SaralPay Employee",
+   "reqd": 1
+  },
+  {
+   "fieldname": "unpaid_days",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Unpaid days",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "overtime_hours",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Overtime hours",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "bonus",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Statutory bonus",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "arrears",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Arrears",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "reimbursement",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Reimbursement",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "esic_zero_days_reason",
+   "fieldtype": "Select",
+   "label": "ESIC reason for no paid days",
+   "options": "\n1\n8\n9\n11"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2027-01-01 12:00:00",
+ "modified_by": "Administrator",
+ "module": "SaralPay",
+ "name": "SaralPay Pay Entry",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

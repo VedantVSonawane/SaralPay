@@ -1,0 +1,206 @@
+"""Turn saved records into the payroll engine's input. All arithmetic stays in the engine."""
+
+import json
+from decimal import Decimal
+
+import frappe
+from frappe import _
+from frappe.utils import add_days, get_first_day, get_last_day, getdate
+from frappe.utils.password import decrypt, encrypt, get_decrypted_password
+
+from saralpay_engine.bank import BankAccount, BankList, bank_list
+from saralpay_engine.filing import ESIC_LEAVING_REASONS
+from saralpay_engine.payload import parse_json, run_from_dict, run_to_dict
+
+
+def text(value) -> str:
+    """The database returns floats, which the engine refuses. str() gives the exact stored decimal."""
+    number = Decimal(str(value or 0)).quantize(Decimal("0.01")).normalize()
+    return f"{number:f}"
+
+
+def salary(record) -> list[dict]:
+    items = [
+        {"name": "Basic", "amount": text(record.basic), "treatment": "wages", "head": "basic"},
+        {"name": "Dearness allowance", "amount": text(record.da), "treatment": "wages", "head": "da"},
+        {"name": "HRA", "amount": text(record.hra), "treatment": "excluded"},
+        {"name": "Special allowance", "amount": text(record.special), "treatment": "wages"},
+    ]
+    return [item for item in items if item.get("head") == "basic" or item["amount"] != "0"]
+
+
+def firm_payload() -> dict:
+    firm = frappe.get_cached_doc("SaralPay Settings")
+    return {
+        "name": firm.firm_name or "Firm name not entered",
+        "address": firm.address or "",
+        "headcount": firm.headcount or 0,
+        "epf_registered": bool(firm.epf_registered),
+        "esic_registered": bool(firm.esic_registered),
+        "epf_rate": "0.10" if firm.epf_rate == "10" else "0.12",
+    }
+
+
+def period(month: str) -> dict:
+    year, number = month.split("-")
+    return {"year": int(year), "month": int(number)}
+
+
+def employees_in(month: str) -> list:
+    """Everyone in service for at least one day of the month."""
+    first = getdate(f"{month}-01")
+    return [
+        person
+        for person in frappe.get_all("SaralPay Employee", fields=["*"], order_by="name")
+        if (not person.joined_on or getdate(person.joined_on) <= get_last_day(first))
+        and (not person.left_on or getdate(person.left_on) >= get_first_day(first))
+    ]
+
+
+def esic_leavers(month: str) -> list:
+    """People whose last day was in the month before. ESIC must be told once, in this month's file."""
+    if not frappe.get_cached_doc("SaralPay Settings").esic_registered:
+        return []
+    last = add_days(getdate(f"{month}-01"), -1)
+    covered = None  # not known unless last month's pay run is approved
+    previous = frappe.db.get_value("SaralPay Pay Run", f"{last:%Y-%m}", ["status", "result"], as_dict=True)
+    if previous and previous.status != "Draft":
+        covered = json.loads(previous.result).get("esic_covered")
+    return [
+        person
+        for person in frappe.get_all(
+            "SaralPay Employee",
+            filters={"left_on": ("between", [get_first_day(last), last])},
+            fields=["*"],
+            order_by="name",
+        )
+        if (person.esic_number if covered is None else person.name in covered)
+    ]
+
+
+def _leaver(person) -> dict:
+    codes = {label: code for code, label in ESIC_LEAVING_REASONS.items()}
+    return {
+        "name": person.employee_name,
+        "esic_number": person.esic_number or "",
+        "reason": codes.get(person.esic_leaving_reason, 0),
+        "last_day": str(person.left_on),
+    }
+
+
+def _employee(person) -> dict:
+    return {
+        "id": person.name,
+        "name": person.employee_name,
+        "salary": salary(person),
+        "date_of_birth": str(person.date_of_birth) if person.date_of_birth else None,
+        "joined_on": str(person.joined_on) if person.joined_on else None,
+        "left_on": str(person.left_on) if person.left_on else None,
+        "uan": person.uan or "",
+        "esic_number": person.esic_number or "",
+        "father_or_spouse_name": person.family_name or "",
+        "designation": person.designation or "",
+        # Never the full number: this copy is kept with the approved pay run.
+        "bank_account": f"XXXX{person.bank_last4}" if person.bank_last4 else "",
+        "epf_member": bool(person.epf_member),
+        "eps_member": bool(person.eps_member),
+        "epf_on_actual_wages": bool(person.epf_on_actual_wages),
+        "has_disability": bool(person.has_disability),
+        "esic_covered_at_period_start": {"Yes": True, "No": False}.get(person.esic_covered_at_period_start),
+    }
+
+
+def _month(person, entry) -> dict:
+    extras = [
+        {"name": "Statutory bonus", "amount": text(entry.get("bonus")), "treatment": "excluded"},
+        {"name": "Arrears", "amount": text(entry.get("arrears")), "treatment": "wages"},
+        {"name": "Reimbursement", "amount": text(entry.get("reimbursement")), "treatment": "outside"},
+    ]
+    advances = []
+    if text(person.advance_outstanding) != "0":
+        advances = [
+            {
+                "name": "Advance recovery",
+                "outstanding": text(person.advance_outstanding),
+                "instalment": text(person.advance_instalment),
+            }
+        ]
+    reason = entry.get("esic_zero_days_reason")
+    return {
+        "unpaid_days": text(entry.get("unpaid_days")),
+        "overtime_hours": text(entry.get("overtime_hours")),
+        "extras": [x for x in extras if x["amount"] != "0"],
+        "advances": advances,
+        "esic_zero_days_reason": int(reason) if reason else None,
+    }
+
+
+def run_payload(pay_run) -> dict:
+    people = employees_in(pay_run.month)
+    entries = {row.employee: row for row in pay_run.entries}
+    return {
+        "firm": firm_payload(),
+        "period": period(pay_run.month),
+        "employees": [_employee(p) for p in people],
+        "months": {p.name: _month(p, entries.get(p.name) or {}) for p in people},
+        "esic_leavers": [_leaver(p) for p in esic_leavers(pay_run.month)],
+    }
+
+
+def build_run(payload: dict):
+    try:
+        return run_from_dict(parse_json(json.dumps(payload)))
+    except ValueError as error:
+        frappe.throw(_(str(error)))
+
+
+def calculate(payload: dict) -> dict:
+    return run_to_dict(build_run(payload))
+
+
+def approved_run(pay_run):
+    """Rebuild an approved payroll from its locked copy, and refuse if the amounts have changed."""
+    if pay_run.status == "Draft":
+        run = build_run(run_payload(pay_run))
+        return run
+    run = build_run(json.loads(pay_run.snapshot))
+    now, then = run_to_dict(run), json.loads(pay_run.result)
+    if any(now[key] != then[key] for key in ("payslips", "firm_charges", "totals")):
+        frappe.throw(
+            _(
+                "The calculation rules have changed since this pay run was approved, so files were not created."
+            )
+        )
+    return run
+
+
+def _accounts(employees: list[str]) -> dict[str, dict]:
+    codes = dict(
+        frappe.get_all("SaralPay Employee", {"name": ("in", employees)}, ["name", "ifsc"], as_list=True)
+    )
+    return {
+        name: {
+            "number": get_decrypted_password("SaralPay Employee", name, "bank_account", raise_exception=False)
+            or "",
+            "ifsc": codes.get(name) or "",
+        }
+        for name in employees
+    }
+
+
+def encrypted_accounts(employees: list[str]) -> str:
+    return encrypt(json.dumps(_accounts(employees)))
+
+
+def payments(pay_run, result: dict) -> BankList | None:
+    """Uses the bank details locked at approval. None if they were not recorded then."""
+    if pay_run.status == "Draft":
+        accounts = _accounts([s["id"] for s in result["payslips"]])
+    elif pay_run.bank_details:
+        accounts = json.loads(decrypt(pay_run.bank_details))
+    else:
+        return None
+    return bank_list(
+        [(s["id"], s["name"], Decimal(s["net"])) for s in result["payslips"]],
+        {name: BankAccount(**account) for name, account in accounts.items()},
+    )

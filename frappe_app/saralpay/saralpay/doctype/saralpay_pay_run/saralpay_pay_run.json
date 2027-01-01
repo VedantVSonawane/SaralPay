@@ -1,0 +1,170 @@
+{
+ "actions": [],
+ "autoname": "field:month",
+ "creation": "2027-01-01 12:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "month",
+  "status",
+  "cb1",
+  "approved_by",
+  "approved_on",
+  "paid_by",
+  "paid_on",
+  "challans",
+  "epf_challan",
+  "esic_challan",
+  "entries_section",
+  "entries",
+  "locked",
+  "snapshot",
+  "result",
+  "bank_details"
+ ],
+ "fields": [
+  {
+   "description": "YYYY-MM",
+   "fieldname": "month",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Wage month",
+   "reqd": 1,
+   "set_only_once": 1,
+   "unique": 1
+  },
+  {
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "no_copy": 1,
+   "options": "Draft\nApproved\nPaid",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved by",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Datetime",
+   "label": "Approved on",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "paid_by",
+   "fieldtype": "Link",
+   "label": "Marked paid by",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "paid_on",
+   "fieldtype": "Datetime",
+   "label": "Marked paid on",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "challans",
+   "fieldtype": "Section Break",
+   "label": "Challan numbers"
+  },
+  {
+   "fieldname": "epf_challan",
+   "fieldtype": "Data",
+   "label": "EPF challan (TRRN)"
+  },
+  {
+   "fieldname": "esic_challan",
+   "fieldtype": "Data",
+   "label": "ESIC challan number"
+  },
+  {
+   "fieldname": "entries_section",
+   "fieldtype": "Section Break",
+   "label": "Entries"
+  },
+  {
+   "fieldname": "entries",
+   "fieldtype": "Table",
+   "label": "Entries",
+   "options": "SaralPay Pay Entry"
+  },
+  {
+   "fieldname": "locked",
+   "fieldtype": "Section Break",
+   "label": "Locked copy"
+  },
+  {
+   "fieldname": "snapshot",
+   "fieldtype": "Code",
+   "label": "Payroll as approved",
+   "no_copy": 1,
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "result",
+   "fieldtype": "Code",
+   "label": "Amounts as approved",
+   "no_copy": 1,
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "description": "Encrypted",
+   "fieldname": "bank_details",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Bank details as approved",
+   "no_copy": 1,
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2027-01-01 18:00:00",
+ "modified_by": "Administrator",
+ "module": "SaralPay",
+ "name": "SaralPay Pay Run",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SaralPay Admin",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SaralPay Accountant",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

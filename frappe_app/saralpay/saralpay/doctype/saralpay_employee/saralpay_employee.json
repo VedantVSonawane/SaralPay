@@ -1,0 +1,232 @@
+{
+ "actions": [],
+ "autoname": "format:E{####}",
+ "creation": "2027-01-01 12:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "employee_name",
+  "designation",
+  "family_name",
+  "date_of_birth",
+  "cb1",
+  "joined_on",
+  "left_on",
+  "esic_leaving_reason",
+  "pay",
+  "basic",
+  "da",
+  "hra",
+  "special",
+  "cb2",
+  "advance_outstanding",
+  "advance_instalment",
+  "numbers",
+  "uan",
+  "esic_number",
+  "bank_account",
+  "bank_last4",
+  "ifsc",
+  "cb3",
+  "epf_member",
+  "eps_member",
+  "epf_on_actual_wages",
+  "has_disability",
+  "esic_covered_at_period_start"
+ ],
+ "fields": [
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Full name, as on the UAN",
+   "reqd": 1
+  },
+  {
+   "fieldname": "designation",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Designation"
+  },
+  {
+   "fieldname": "family_name",
+   "fieldtype": "Data",
+   "label": "Father's or spouse's name"
+  },
+  {
+   "fieldname": "date_of_birth",
+   "fieldtype": "Date",
+   "label": "Date of birth"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "joined_on",
+   "fieldtype": "Date",
+   "label": "Joined on"
+  },
+  {
+   "fieldname": "left_on",
+   "fieldtype": "Date",
+   "label": "Last working day"
+  },
+  {
+   "depends_on": "left_on",
+   "fieldname": "esic_leaving_reason",
+   "fieldtype": "Select",
+   "label": "Why they left, for ESIC",
+   "options": "\nLeft service\nRetired\nRetrenchment\nExpired"
+  },
+  {
+   "fieldname": "pay",
+   "fieldtype": "Section Break",
+   "label": "Monthly pay and advance"
+  },
+  {
+   "fieldname": "basic",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Basic",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "da",
+   "fieldtype": "Currency",
+   "label": "Dearness allowance",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "hra",
+   "fieldtype": "Currency",
+   "label": "HRA",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "special",
+   "fieldtype": "Currency",
+   "label": "Special allowance",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "advance_outstanding",
+   "fieldtype": "Currency",
+   "label": "Advance outstanding",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "advance_instalment",
+   "fieldtype": "Currency",
+   "label": "Monthly instalment",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "numbers",
+   "fieldtype": "Section Break",
+   "label": "EPF and ESIC"
+  },
+  {
+   "fieldname": "uan",
+   "fieldtype": "Data",
+   "label": "UAN"
+  },
+  {
+   "fieldname": "esic_number",
+   "fieldtype": "Data",
+   "label": "ESIC number"
+  },
+  {
+   "description": "Stored encrypted",
+   "fieldname": "bank_account",
+   "fieldtype": "Password",
+   "label": "Bank account number",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "bank_last4",
+   "fieldtype": "Data",
+   "label": "Bank account ending",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "ifsc",
+   "fieldtype": "Data",
+   "label": "IFSC"
+  },
+  {
+   "fieldname": "cb3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "epf_member",
+   "fieldtype": "Check",
+   "label": "EPF member"
+  },
+  {
+   "default": "1",
+   "fieldname": "eps_member",
+   "fieldtype": "Check",
+   "label": "Pension (EPS) member"
+  },
+  {
+   "fieldname": "epf_on_actual_wages",
+   "fieldtype": "Check",
+   "label": "Contribute on full wages, above the ceiling"
+  },
+  {
+   "fieldname": "has_disability",
+   "fieldtype": "Check",
+   "label": "Person with disability"
+  },
+  {
+   "default": "Not recorded",
+   "fieldname": "esic_covered_at_period_start",
+   "fieldtype": "Select",
+   "label": "Covered by ESIC on the last 1 April or 1 October?",
+   "options": "Not recorded\nYes\nNo"
+  }
+ ],
+ "links": [],
+ "modified": "2027-01-01 18:00:00",
+ "modified_by": "Administrator",
+ "module": "SaralPay",
+ "name": "SaralPay Employee",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SaralPay Admin",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SaralPay Accountant",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "employee_name,designation",
+ "show_title_field_in_link": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "employee_name",
+ "track_changes": 1
+}

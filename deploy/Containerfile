@@ -1,0 +1,42 @@
+# syntax=docker/dockerfile:1
+# Based on images/layered/Containerfile in github.com/frappe/frappe_docker (MIT).
+ARG FRAPPE_VERSION=v16.69.1
+
+FROM node:22-slim AS screens
+WORKDIR /ui
+COPY ui/package.json ui/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY ui/ ./
+RUN npm run build
+
+FROM frappe/build:${FRAPPE_VERSION} AS bench
+ARG FRAPPE_VERSION=v16.69.1
+USER frappe
+RUN bench init \
+      --frappe-branch=${FRAPPE_VERSION} \
+      --frappe-path=https://github.com/frappe/frappe \
+      --no-procfile --no-backups --skip-redis-config-generation \
+      /home/frappe/frappe-bench \
+    && echo "{}" > /home/frappe/frappe-bench/sites/common_site_config.json \
+    && find /home/frappe/frappe-bench/apps -mindepth 1 -path "*/.git" -prune -exec rm -rf {} +
+
+FROM frappe/base:${FRAPPE_VERSION}
+USER frappe
+# Frappe is large and rarely changes, so it is copied before any SaralPay code
+COPY --from=bench --chown=frappe:0 /home/frappe/frappe-bench /home/frappe/frappe-bench
+WORKDIR /home/frappe/frappe-bench
+# The sites folder is a volume, so assets are kept in the image and linked at start
+RUN mv sites/assets assets \
+    && ln -sfn /home/frappe/frappe-bench/apps/saralpay/saralpay/public assets/saralpay \
+    && printf 'frappe\nsaralpay\n' > apps.txt
+
+COPY --chmod=755 deploy/start.sh /usr/local/bin/saralpay
+COPY --chown=frappe:0 pyproject.toml README.md /home/frappe/engine/
+COPY --chown=frappe:0 saralpay_engine /home/frappe/engine/saralpay_engine
+COPY --chown=frappe:0 frappe_app apps/saralpay
+COPY --from=screens --chown=frappe:0 /ui/dist apps/saralpay/saralpay/public/ui
+RUN uv pip install --no-cache --python env/bin/python /home/frappe/engine \
+    && uv pip install --no-cache --python env/bin/python --no-deps -e apps/saralpay
+
+ENTRYPOINT ["saralpay"]
+CMD ["web"]

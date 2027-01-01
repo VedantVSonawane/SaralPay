@@ -1,6 +1,6 @@
 """Money helpers. Amounts are Decimal rupees; binary floats are rejected."""
 
-from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, InvalidOperation
 
 PAISA = Decimal("0.01")
 RUPEE = Decimal(1)
@@ -10,7 +10,10 @@ ZERO = Decimal(0)
 def dec(value) -> Decimal:
     if isinstance(value, float):
         raise TypeError("Use a string, int or Decimal for money, not a float")
-    number = Decimal(value)
+    try:
+        number = Decimal(value)
+    except InvalidOperation:
+        raise ValueError(f"Not a number: {value!r}") from None
     if not number.is_finite():
         raise ValueError(f"Not a usable number: {value}")
     return number

@@ -1,0 +1,13 @@
+[project]
+name = "saralpay"
+description = "Explainable payroll for small Indian firms"
+requires-python = ">=3.14"
+dynamic = ["version"]
+# saralpay_engine lives in this repository and is installed by deploy/Containerfile
+
+[build-system]
+requires = ["flit_core >=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=16.0.0,<17.0.0"

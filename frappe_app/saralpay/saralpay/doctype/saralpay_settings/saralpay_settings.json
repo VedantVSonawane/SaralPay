@@ -1,0 +1,83 @@
+{
+ "actions": [],
+ "creation": "2027-01-01 12:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "firm_name",
+  "address",
+  "headcount",
+  "epf_registered",
+  "esic_registered",
+  "epf_rate"
+ ],
+ "fields": [
+  {
+   "fieldname": "firm_name",
+   "fieldtype": "Data",
+   "label": "Firm name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Small Text",
+   "label": "Address"
+  },
+  {
+   "fieldname": "headcount",
+   "fieldtype": "Int",
+   "label": "People working in the firm",
+   "non_negative": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "epf_registered",
+   "fieldtype": "Check",
+   "label": "Registered for EPF"
+  },
+  {
+   "default": "1",
+   "fieldname": "esic_registered",
+   "fieldtype": "Check",
+   "label": "Registered for ESIC"
+  },
+  {
+   "default": "12",
+   "fieldname": "epf_rate",
+   "fieldtype": "Select",
+   "label": "EPF rate (%)",
+   "options": "12\n10",
+   "reqd": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2027-01-01 12:00:00",
+ "modified_by": "Administrator",
+ "module": "SaralPay",
+ "name": "SaralPay Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SaralPay Admin",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SaralPay Accountant"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

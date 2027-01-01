@@ -1,0 +1,28 @@
+{
+  "firm": {"name": "Sample Traders (made-up data)", "address": "1 Example Road, Sample City", "headcount": 22},
+  "period": {"year": 2026, "month": 10},
+  "employees": [
+    {"id": "E1", "name": "Asha Patil", "father_or_spouse_name": "Sunil Patil", "designation": "Supervisor",
+     "date_of_birth": "1992-04-10", "uan": "100000000001", "esic_number": "1000000001", "bank_account": "000000001234",
+     "salary": [
+       {"name": "Basic", "amount": "16000", "treatment": "wages", "head": "basic"},
+       {"name": "Dearness allowance", "amount": "4000", "treatment": "wages", "head": "da"}]},
+    {"id": "E2", "name": "Ravi Kumar", "father_or_spouse_name": "Mohan Kumar", "designation": "Manager",
+     "date_of_birth": "1988-01-22", "uan": "100000000002", "bank_account": "000000005678",
+     "salary": [
+       {"name": "Basic", "amount": "30000", "treatment": "wages", "head": "basic"},
+       {"name": "HRA", "amount": "12000", "treatment": "excluded"}]},
+    {"id": "E3", "name": "Imran Shaikh", "father_or_spouse_name": "Yusuf Shaikh", "designation": "Helper",
+     "date_of_birth": "1999-11-02", "uan": "100000000003", "esic_number": "1000000003", "bank_account": "000000009012",
+     "salary": [
+       {"name": "Basic", "amount": "9300", "treatment": "wages", "head": "basic"},
+       {"name": "HRA", "amount": "6200", "treatment": "excluded"}]}
+  ],
+  "months": {
+    "E1": {"advances": [{"name": "Salary advance", "outstanding": "5000", "instalment": "1000"}]},
+    "E3": {"unpaid_days": "1.5"}
+  },
+  "esic_leavers": [
+    {"name": "Kiran More", "esic_number": "1000000009", "reason": 2, "last_day": "2026-09-12"}
+  ]
+}

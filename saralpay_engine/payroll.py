@@ -8,6 +8,7 @@ from .epf import calculate_epf, firm_epf_charges
 from .esic import employee_esic, esic_covered, firm_esic_charge
 from .models import (
     Employee,
+    EsicLeaver,
     Firm,
     Line,
     MonthInput,
@@ -18,7 +19,7 @@ from .models import (
     Period,
     Treatment,
 )
-from .money import ZERO, inr, percent, to_paisa
+from .money import ZERO, inr, nearest_rupee, percent, to_paisa
 from .rules import rule_days, rule_on
 from .wages import statutory_wages
 
@@ -70,15 +71,16 @@ def calculate_payslip(firm: Firm, employee: Employee, month: MonthInput, period:
 
     covered = firm.esic_registered and esic_covered(employee, monthly.amount, period)
     if covered and wages.amount > 0:
-        esic_wages = wages.amount
+        # Whole rupees, because ESIC recalculates contributions from the wages reported.
+        esic_wages = nearest_rupee(wages.amount)
         deductions.append(employee_esic(esic_wages, paid_days, period))
 
     recoveries, notes = _recover_advances(month, wages.amount, deductions, period)
     deductions.extend(recoveries)
     warnings = (*_check(firm, employee, monthly, covered, period, start, end), *notes)
     return Payslip(
-        employee_id=employee.id,
-        employee_name=employee.name,
+        employee=employee,
+        month=month,
         paid_days=paid_days,
         earnings=tuple(earnings),
         deductions=tuple(deductions),
@@ -88,6 +90,7 @@ def calculate_payslip(firm: Firm, employee: Employee, month: MonthInput, period:
         eps_wages=eps_wages,
         edli_wages=edli_wages,
         esic_wages=esic_wages,
+        esic_covered=covered,
         warnings=warnings,
     )
 
@@ -97,6 +100,7 @@ def calculate_run(
     employees: Iterable[Employee],
     months: Mapping[str, MonthInput],
     period: Period,
+    esic_leavers: Iterable[EsicLeaver] = (),
 ) -> PayrollRun:
     """All or nothing: one bad record raises, so no partial run can be returned."""
     employees = tuple(employees)
@@ -114,7 +118,7 @@ def calculate_run(
         ),
         *firm_esic_charge(sum((s.esic_wages for s in slips), ZERO), period),
     )
-    return PayrollRun(firm, period, slips, charges, _check_firm(firm, period))
+    return PayrollRun(firm, period, slips, charges, _check_firm(firm, period), tuple(esic_leavers))
 
 
 def _overtime(firm: Firm, monthly_wages: Decimal, hours: Decimal) -> Line:

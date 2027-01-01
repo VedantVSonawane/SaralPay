@@ -1,0 +1,227 @@
+<script setup>
+import { computed, reactive, ref } from 'vue'
+import { Badge, Button, Dialog, FormControl, TextInput, toast } from 'frappe-ui'
+import ExplainLines from './ExplainLines.vue'
+import { leavingReasons, zeroDayReasons } from '../reasons'
+import { act, changeMonth, inr, isAdmin, locked, needFixing, people, slipOf, stages, status, store, unsaved } from '../store'
+
+const inputs = [
+  ['unpaid_days', 'Unpaid days'],
+  ['overtime_hours', 'Overtime hours'],
+  ['bonus', 'Statutory bonus'],
+  ['arrears', 'Arrears'],
+  ['reimbursement', 'Reimbursement'],
+]
+const pick = (slip, code) => slip.deductions.filter((x) => x.code === code)
+const total = (lines) => lines.reduce((sum, x) => sum + Number(x.amount), 0)
+const columns = {
+  Gross: { value: (s) => s.gross, lines: (s) => s.earnings },
+  EPF: {
+    value: (s) => total(pick(s, 'EPF_EE')),
+    lines: (s) => [s.wages, ...pick(s, 'EPF_EE'), ...s.employer],
+  },
+  ESIC: { value: (s) => total(pick(s, 'ESIC_EE')), lines: (s) => [s.wages, ...pick(s, 'ESIC_EE')] },
+  Advance: { value: (s) => total(pick(s, 'ADVANCE')), lines: (s) => pick(s, 'ADVANCE') },
+  'Net pay': {
+    value: (s) => s.net,
+    lines: (s) => [{ label: 'Gross pay', amount: s.gross, why: 'All earnings this month.', rules: [] }, ...s.deductions],
+  },
+}
+const none = {
+  EPF: 'No EPF was deducted. This person is not an EPF member, has no wages this month, or the firm is not registered.',
+  ESIC: 'No ESIC was deducted. Wages are above the ceiling, there are no wages this month, or the firm is not registered.',
+  Advance: 'No advance was recovered this month.',
+}
+
+const explaining = ref(null)
+const open = ref(false)
+function explain(slip, column) {
+  const lines = columns[column].lines(slip)
+  const empty = none[column] && Number(columns[column].value(slip)) === 0 && !lines.some((x) => /_EE$/.test(x.code))
+  explaining.value = { title: `${column}: ${slip.name}`, lines: empty ? [] : lines, empty: none[column] }
+  open.value = true
+}
+
+const confirming = ref(false)
+const working = ref(false)
+const next = computed(() => stages[stages.indexOf(status.value) + 1])
+const leavers = computed(() => store.state.esic_leavers)
+const leaversToFix = computed(() => !locked.value && leavers.value.some((x) => x.problems.length))
+const canMove = computed(
+  () => !working.value && !store.error && people.value.length > 0 && (locked.value || (needFixing.value === 0 && !leaversToFix.value)),
+)
+async function change(action) {
+  working.value = true
+  confirming.value = false
+  try {
+    await act('change_status', { action })
+    toast.success(`Pay run is now ${status.value.toLowerCase()}`)
+  } catch (error) {
+    toast.error(error.message)
+  }
+  working.value = false
+}
+const advance = () => change(locked.value ? 'mark_paid' : 'approve')
+
+const uans = reactive({})
+const saveUan = (person) => saveDetail({ id: person.id, uan: uans[person.id] })
+async function saveDetail(employee) {
+  try {
+    await act('save_employee', { employee })
+  } catch (error) {
+    toast.error(error.message)
+  }
+}
+function move(event, row, column) {
+  const step = { ArrowUp: -1, ArrowDown: 1, Enter: 1 }[event.key]
+  if (!step) return
+  event.preventDefault()
+  document.querySelector(`[data-cell="${row + step}-${column}"] input, input[data-cell="${row + step}-${column}"]`)?.focus()
+}
+</script>
+
+<template>
+  <div class="mb-3 flex flex-wrap items-end gap-3">
+    <FormControl
+      :model-value="store.month"
+      class="w-44"
+      type="month"
+      label="Wage month"
+      min="2025-12"
+      @update:model-value="changeMonth"
+    />
+    <div class="flex gap-2 pb-1">
+      <Badge v-for="(stage, i) in stages" :key="stage" :label="stage" :theme="i <= stages.indexOf(status) ? 'blue' : 'gray'" />
+    </div>
+    <p class="pb-1 text-sm text-slate-600" aria-live="polite">
+      {{ locked ? '' : store.saving || unsaved ? 'Saving…' : 'All changes saved' }}
+    </p>
+    <div v-if="isAdmin" class="ml-auto flex gap-2">
+      <Button v-if="status === 'Approved'" label="Return to draft" :disabled="working" @click="change('return_to_draft')" />
+      <Button
+        v-if="next"
+        class="brand"
+        variant="solid"
+        :label="`Mark ${next.toLowerCase()}`"
+        :disabled="!canMove"
+        @click="confirming = true"
+      />
+    </div>
+    <p v-else class="ml-auto pb-1 text-sm text-slate-600">An admin approves and pays.</p>
+  </div>
+  <p v-if="needFixing" class="mb-3 text-sm text-red-700">
+    Fix the items marked “Fix” for {{ needFixing }} {{ needFixing === 1 ? 'person' : 'people' }} before approving.
+  </p>
+
+  <section v-if="leavers.length" class="card mb-3">
+    <h2 class="font-semibold">Leaving ESIC</h2>
+    <p class="mb-2 text-sm text-slate-600">
+      Their last working day was last month, so this month’s ESIC file tells ESIC that they have left.
+    </p>
+    <div v-for="x in leavers" :key="x.id ?? x.name" class="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] py-2 text-sm">
+      <div>
+        <span class="font-medium">{{ x.name }}</span>, last day {{ x.last_day }}
+        <p v-for="problem in x.problems" :key="problem" class="text-red-700">{{ problem }}</p>
+      </div>
+      <span v-if="locked">{{ leavingReasons.find((r) => r.value === x.reason)?.label }}</span>
+      <FormControl
+        v-else
+        :model-value="x.reason"
+        class="w-48"
+        type="select"
+        :options="leavingReasons"
+        :aria-label="`Why ${x.name} left`"
+        @update:model-value="saveDetail({ id: x.id, esic_leaving_reason: $event })"
+      />
+    </div>
+  </section>
+
+  <div v-if="!people.length" class="card">No one to pay in this month. Add employees in Set up.</div>
+  <div v-else class="card isolate overflow-auto !p-0" :aria-busy="store.saving">
+    <table class="w-full min-w-[1080px] text-sm">
+      <thead class="bg-slate-100">
+        <tr>
+          <th class="left-0 z-10 w-60 md:sticky bg-slate-100 p-2 text-left">Employee</th>
+          <th v-for="[key, label] in inputs" :key="key" class="num p-2">{{ label }}</th>
+          <th v-for="(_, name) in columns" :key="name" class="num p-2">{{ name }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="(person, i) in people" :key="person.id" class="border-t border-[#E2E8F0] align-top">
+          <td class="left-0 z-10 w-60 md:sticky min-w-60 space-y-2 bg-white p-2">
+            <div class="font-medium">{{ person.employee_name }}</div>
+            <p
+              v-for="w in slipOf(person.id)?.warnings"
+              :key="w.code"
+              class="note text-xs"
+              :class="w.blocking ? 'note-fix' : 'note-check'"
+            >
+              <strong>{{ w.blocking ? 'Fix' : 'Check' }}:</strong> {{ w.message }}
+            </p>
+            <TextInput
+              v-if="slipOf(person.id)?.warnings.some((w) => w.code === 'UAN')"
+              v-model="uans[person.id]"
+              placeholder="12-digit UAN, then Enter"
+              :aria-label="`UAN for ${person.employee_name}`"
+              @keydown.enter="saveUan(person)"
+            />
+            <FormControl
+              v-if="Number(slipOf(person.id)?.paid_days) === 0"
+              v-model="store.entries[person.id].esic_zero_days_reason"
+              type="select"
+              label="ESIC reason for no paid days"
+              :options="zeroDayReasons"
+              :disabled="locked"
+            />
+          </td>
+          <td v-for="([key, label], j) in inputs" :key="key" class="w-24 p-1">
+            <TextInput
+              v-model="store.entries[person.id][key]"
+              type="number"
+              min="0"
+              step="any"
+              placeholder="0"
+              :data-cell="`${i}-${j}`"
+              :aria-label="`${label} for ${person.employee_name}`"
+              :disabled="locked"
+              @keydown="move($event, i, j)"
+            />
+          </td>
+          <td v-for="(column, name) in columns" :key="name" class="num whitespace-nowrap p-2">
+            <button
+              v-if="slipOf(person.id)"
+              class="explain"
+              :class="name === 'Net pay' && 'font-semibold'"
+              :aria-label="`Explain ${name} for ${person.employee_name}, ${inr(column.value(slipOf(person.id)))}`"
+              @click="explain(slipOf(person.id), name)"
+            >
+              {{ inr(column.value(slipOf(person.id))) }}
+            </button>
+            <span v-else>–</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="mt-2 text-sm text-slate-600">
+    Select any amount to see how it was worked out. Professional Tax, LWF and TDS are not included yet.
+  </p>
+
+  <Dialog v-model="open" :options="{ title: explaining?.title }">
+    <template #body-content>
+      <ExplainLines v-if="explaining?.lines.length" :lines="explaining.lines" />
+      <p v-else class="text-sm">{{ explaining?.empty }}</p>
+    </template>
+  </Dialog>
+  <Dialog
+    v-model="confirming"
+    :options="{
+      title: `Mark as ${next?.toLowerCase()}?`,
+      message:
+        !locked
+          ? 'Amounts stay locked unless you return the pay run to draft.'
+          : 'This records that you have paid everyone and reduces advance balances. SaralPay does not move money. It cannot be undone.',
+      actions: [{ label: `Mark ${next?.toLowerCase()}`, variant: 'solid', onClick: advance }],
+    }"
+  />
+</template>

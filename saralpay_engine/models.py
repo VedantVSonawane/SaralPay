@@ -17,15 +17,25 @@ class Treatment(StrEnum):
     OUTSIDE = "outside"  # not pay for this test, such as expense reimbursement
 
 
+class Head(StrEnum):
+    """Where a salary component appears under "Rate of wages" on the Form V wage slip."""
+
+    BASIC = "basic"
+    DA = "da"
+    ALLOWANCE = "allowance"
+
+
 @dataclass(frozen=True)
 class PayItem:
     name: str
     amount: Decimal
     treatment: Treatment
+    head: Head = Head.ALLOWANCE
 
     def __post_init__(self):
         object.__setattr__(self, "amount", dec(self.amount))
         object.__setattr__(self, "treatment", Treatment(self.treatment))
+        object.__setattr__(self, "head", Head(self.head))
         if self.amount < 0:
             raise ValueError(f"{self.name}: amount cannot be negative")
 
@@ -48,11 +58,15 @@ class Employee:
     id: str
     name: str
     salary: tuple[PayItem, ...]  # full monthly amounts
-    date_of_birth: date | None = None
+    # repr=False keeps personal data out of logs and error messages.
+    date_of_birth: date | None = field(default=None, repr=False)
     joined_on: date | None = None
     left_on: date | None = None
-    uan: str = ""
-    esic_number: str = ""
+    uan: str = field(default="", repr=False)
+    esic_number: str = field(default="", repr=False)
+    father_or_spouse_name: str = field(default="", repr=False)
+    designation: str = ""
+    bank_account: str = field(default="", repr=False)
     epf_member: bool = True
     eps_member: bool = True
     epf_on_actual_wages: bool = False
@@ -70,6 +84,8 @@ class MonthInput:
     overtime_hours: Decimal = ZERO
     extras: tuple[PayItem, ...] = ()
     advances: tuple[Advance, ...] = ()
+    # ESIC's reason code, needed only when someone covered has no paid days.
+    esic_zero_days_reason: int | None = None
 
     def __post_init__(self):
         for key in ("unpaid_days", "overtime_hours"):
@@ -82,6 +98,7 @@ class MonthInput:
 class Firm:
     name: str
     headcount: int
+    address: str = ""
     epf_registered: bool = True
     esic_registered: bool = True
     epf_rate: Decimal = Decimal("0.12")
@@ -137,8 +154,8 @@ class PayWarning:
 
 @dataclass(frozen=True)
 class Payslip:
-    employee_id: str
-    employee_name: str
+    employee: Employee
+    month: MonthInput
     paid_days: Decimal
     earnings: tuple[Line, ...]
     deductions: tuple[Line, ...]
@@ -148,6 +165,7 @@ class Payslip:
     eps_wages: Decimal
     edli_wages: Decimal
     esic_wages: Decimal
+    esic_covered: bool
     warnings: tuple[PayWarning, ...]
 
     @property
@@ -164,9 +182,20 @@ class Payslip:
 
 
 @dataclass(frozen=True)
+class EsicLeaver:
+    """Someone not paid this month who must still be reported to ESIC once."""
+
+    name: str
+    esic_number: str = field(repr=False)
+    reason: int
+    last_day: date
+
+
+@dataclass(frozen=True)
 class PayrollRun:
     firm: Firm
     period: Period
     payslips: tuple[Payslip, ...]
     firm_charges: tuple[Line, ...] = ()  # calculated on the firm's totals, not per person
-    warnings: tuple[PayWarning, ...] = field(default=())
+    warnings: tuple[PayWarning, ...] = ()
+    esic_leavers: tuple[EsicLeaver, ...] = ()
