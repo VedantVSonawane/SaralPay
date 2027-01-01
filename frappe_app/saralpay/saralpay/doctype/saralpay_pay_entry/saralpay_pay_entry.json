@@ -11,7 +11,8 @@
   "bonus",
   "arrears",
   "reimbursement",
-  "esic_zero_days_reason"
+  "esic_zero_days_reason",
+  "attendance"
  ],
  "fields": [
   {
@@ -62,11 +63,17 @@
    "fieldtype": "Select",
    "label": "ESIC reason for no paid days",
    "options": "\n1\n8\n9\n11"
+  },
+  {
+   "fieldname": "attendance",
+   "fieldtype": "Small Text",
+   "label": "Attendance",
+   "description": "One mark for each day of the month, as JSON"
   }
  ],
  "istable": 1,
  "links": [],
- "modified": "2027-01-01 12:00:00",
+ "modified": "2027-01-02 12:00:00",
  "modified_by": "Administrator",
  "module": "SaralPay",
  "name": "SaralPay Pay Entry",

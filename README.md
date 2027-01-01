@@ -17,8 +17,8 @@ Then open http://localhost:8200 and sign in. The script creates `deploy/.env` wi
 
 | Sign in as | Password in `deploy/.env` | Can do |
 | --- | --- | --- |
-| `owner@example.com` | `DEMO_OWNER_PASSWORD` | Everything, including approving, paying and the bank payment list |
-| `accountant@example.com` | `DEMO_ACCOUNTANT_PASSWORD` | Employees, monthly entries, payslips and files |
+| `owner@example.com` | `DEMO_OWNER_PASSWORD` | Everything, including approving, paying, the bank payment list and the employee register |
+| `accountant@example.com` | `DEMO_ACCOUNTANT_PASSWORD` | Employees, attendance, monthly entries, payslips, files and the other registers |
 | `Administrator` | `ADMIN_PASSWORD` | Add users and roles at http://localhost:8200/desk |
 
 The passwords are used only when the database is first created, so changing the file later does not change

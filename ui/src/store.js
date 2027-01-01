@@ -16,10 +16,16 @@ export const store = reactive({
   entries: {}, // this month's entries, as typed
   error: '',
   saving: false,
+  register: 'attendance', // kept when the month changes
 })
 
-const entryFields = ['unpaid_days', 'overtime_hours', 'bonus', 'arrears', 'reimbursement', 'esic_zero_days_reason']
-const isMoney = (field) => field !== 'esic_zero_days_reason'
+const entryFields = ['unpaid_days', 'overtime_hours', 'bonus', 'arrears', 'reimbursement', 'esic_zero_days_reason', 'attendance']
+const cleanField = (field, value) => {
+  if (field === 'attendance') return value?.some((mark) => mark.trim()) ? value.map((mark) => mark.trim()) : []
+  return field === 'esic_zero_days_reason' ? value || '' : Number(value) || 0
+}
+const same = (field, a, b) => JSON.stringify(cleanField(field, a)) === JSON.stringify(cleanField(field, b))
+export const daysInMonth = computed(() => new Date(store.month.slice(0, 4), store.month.slice(5), 0).getDate())
 
 export const result = computed(() => store.state?.result)
 export const status = computed(() => store.state?.status ?? 'Draft')
@@ -38,24 +44,30 @@ const clean = (entries) =>
   Object.fromEntries(
     Object.entries(entries).map(([id, entry]) => [
       id,
-      Object.fromEntries(entryFields.map((f) => [f, isMoney(f) ? Number(entry[f]) || 0 : entry[f] || ''])),
+      Object.fromEntries(entryFields.map((f) => [f, cleanField(f, entry[f])])),
     ]),
   )
 const signature = () => JSON.stringify(clean(store.entries))
 let savedSignature = ''
 export const unsaved = computed(() => store.ready && signature() !== savedSignature)
 
-// keepTyped: leave what the person typed since the request was sent
-function accept(state, keepTyped = false) {
+// sent: the entries as they were when the request went out, so that later typing is kept
+function accept(state, sent = null) {
   const typed = store.entries
   const entries = {}
   for (const id of state.in_month) {
     const saved = state.entries[id] ?? {}
     entries[id] = Object.fromEntries(entryFields.map((f) => [f, saved[f] || '']))
+    entries[id].attendance = Array.from({ length: daysInMonth.value }, (_, i) => saved.attendance?.[i] || '')
   }
   store.entries = entries
   savedSignature = signature()
-  if (keepTyped) for (const id of state.in_month) if (typed[id]) store.entries[id] = typed[id]
+  for (const id of sent ? state.in_month : []) {
+    for (const f of typed[id] ? entryFields : []) {
+      // Otherwise take the server's value, which it may have tidied or worked out
+      if (same(f, typed[id][f], entries[id][f]) || !same(f, typed[id][f], sent[id]?.[f])) store.entries[id][f] = typed[id][f]
+    }
+  }
   store.state = state
   store.error = state.error
   store.ready = true
@@ -80,8 +92,9 @@ let queue = Promise.resolve()
 function request(method, args, keepTyped) {
   const work = queue.then(async () => {
     const month = store.month
+    const sent = keepTyped ? clean(store.entries) : null
     const state = await call(method, { month, version: store.state?.version ?? '', ...args() })
-    if (month === store.month) accept(state, keepTyped)
+    if (month === store.month) accept(state, sent)
   })
   queue = work.catch(() => {})
   return work

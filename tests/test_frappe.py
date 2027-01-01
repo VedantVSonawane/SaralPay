@@ -296,3 +296,49 @@ def test_esic_leaver_is_reported_the_month_after(owner, month):
     row = next(r for r in map(sheet.row_values, range(sheet.nrows)) if r[1] == "Leaver Person")
     assert row[2:] == ["0", "0", "2", f"28/{month[5:]}/{month[:4]}"]
     owner.ok("change_status", month=after, action="return_to_draft", version=state["version"])
+
+
+def test_attendance_sets_unpaid_days_and_locks(owner, accountant, month):
+    person = add_person(owner, month, employee_name="Daily Person")
+    prepare(owner, month)
+    marks = ["9:00-18:00", "a", "hd", "WO"]
+    entry = {"attendance": marks, "unpaid_days": 9}
+    state = accountant.ok("save_entries", month=month, entries={person: entry}, version="")
+    saved = state["entries"][person]
+    assert saved["attendance"][:5] == ["09:00-18:00", "A", "HD", "WO", ""]
+    assert saved["unpaid_days"] == 1.5  # from the marks, not the 9 that was sent
+    assert state["attendance"][person] == {"worked": 1.5, "unmarked": 24}  # in service for 28 days
+    accountant.refused(
+        "save_entries", "Daily Person, 02", month=month, entries={person: {"attendance": ["P", "??"]}},
+        version=state["version"],
+    )  # fmt: skip
+    assert "Draft: attendance" in accountant.ok("register", form="attendance", month=month)
+    accountant.refused("register", "Approve", form="wages", month=month)
+
+    state = owner.ok("change_status", month=month, action="approve", version=state["version"])
+    row = json.loads(owner.request(f"/api/resource/SaralPay%20Pay%20Run/{month}")[1])["data"]["entries"]
+    changed = [{**r, "attendance": '["P"]'} for r in row]
+    assert owner.request(f"/api/resource/SaralPay%20Pay%20Run/{month}", {"entries": changed}, "PUT")[0] >= 400
+
+    attendance = accountant.ok("register", form="attendance", month=month)
+    assert "<td>09:00</td><td>18:00</td>" in attendance and "Draft: attendance" not in attendance
+    wages = accountant.ok("register", form="wages", month=month)
+    slip = next(s for s in state["result"]["payslips"] if s["id"] == person)
+    assert f"{float(slip['net']):,.2f}" in wages and '<td class="n">1.5</td>' in wages
+    owner.ok("change_status", month=month, action="return_to_draft", version=state["version"])
+
+
+def test_employee_register_is_admin_only_and_numbers_stay_private(owner, accountant, month):
+    person = add_person(
+        owner, month, employee_name="Form Person", surname="Person", pan="abcde1234f", aadhaar="2345 6789 0123",
+        gender="Female", nationality="Indian",
+    )  # fmt: skip
+    for field in ("pan", "aadhaar"):
+        owner.refused("save_employee", "Enter a", employee={"id": person, field: "123"}, month=month)
+    state = json.dumps(accountant.ok("get_state", month=month))
+    raw = owner.request(f"/api/resource/SaralPay%20Employee/{person}")[1].decode()
+    assert "234567890123" not in state + raw and "ABCDE1234F" not in state + raw
+    assert accountant.call("register", form="employees", month=month)[0] == 403
+    html = owner.ok("register", form="employees", month=month)
+    assert "234567890123" in html and "ABCDE1234F" in html
+    assert "<td>Form</td>" in html and "<td>Person</td>" in html

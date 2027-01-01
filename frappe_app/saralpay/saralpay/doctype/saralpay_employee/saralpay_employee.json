@@ -7,6 +7,7 @@
  "field_order": [
   "employee_name",
   "designation",
+  "department",
   "family_name",
   "date_of_birth",
   "cb1",
@@ -32,7 +33,31 @@
   "eps_member",
   "epf_on_actual_wages",
   "has_disability",
-  "esic_covered_at_period_start"
+  "esic_covered_at_period_start",
+  "register_section",
+  "surname",
+  "gender",
+  "place_of_birth",
+  "nationality",
+  "education",
+  "category",
+  "employment_type",
+  "posting",
+  "promotion",
+  "mobile",
+  "bank_name",
+  "service_book",
+  "identification_mark",
+  "cb4",
+  "pan",
+  "pan_last4",
+  "aadhaar",
+  "aadhaar_last4",
+  "nominee",
+  "family_details",
+  "present_address",
+  "permanent_address",
+  "remarks"
  ],
  "fields": [
   {
@@ -47,6 +72,11 @@
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Designation"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Data",
+   "label": "Department"
   },
   {
    "fieldname": "family_name",
@@ -192,10 +222,141 @@
    "fieldtype": "Select",
    "label": "Covered by ESIC on the last 1 April or 1 October?",
    "options": "Not recorded\nYes\nNo"
+  },
+  {
+   "fieldname": "register_section",
+   "fieldtype": "Section Break",
+   "label": "For the employee register"
+  },
+  {
+   "fieldname": "surname",
+   "fieldtype": "Data",
+   "label": "Surname"
+  },
+  {
+   "fieldname": "gender",
+   "fieldtype": "Select",
+   "label": "Gender",
+   "options": "\nFemale\nMale\nTransgender"
+  },
+  {
+   "fieldname": "place_of_birth",
+   "fieldtype": "Data",
+   "label": "Place of birth"
+  },
+  {
+   "fieldname": "nationality",
+   "fieldtype": "Data",
+   "label": "Nationality"
+  },
+  {
+   "fieldname": "education",
+   "fieldtype": "Data",
+   "label": "Education level"
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Select",
+   "label": "Skill category",
+   "options": "\nHighly Skilled\nSkilled\nSemi skilled\nUnskilled"
+  },
+  {
+   "fieldname": "employment_type",
+   "fieldtype": "Select",
+   "label": "Type of employment",
+   "options": "\nPermanent\nTemporary\nFixed Term\nTrainee\nBadli"
+  },
+  {
+   "fieldname": "posting",
+   "fieldtype": "Data",
+   "label": "Details of posting"
+  },
+  {
+   "fieldname": "promotion",
+   "fieldtype": "Data",
+   "label": "Promotion"
+  },
+  {
+   "fieldname": "mobile",
+   "fieldtype": "Data",
+   "label": "Mobile number"
+  },
+  {
+   "fieldname": "bank_name",
+   "fieldtype": "Data",
+   "label": "Bank name"
+  },
+  {
+   "fieldname": "service_book",
+   "fieldtype": "Data",
+   "label": "Service book number"
+  },
+  {
+   "fieldname": "identification_mark",
+   "fieldtype": "Data",
+   "label": "Mark of identification"
+  },
+  {
+   "fieldname": "cb4",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "pan",
+   "fieldtype": "Password",
+   "label": "PAN",
+   "description": "Stored encrypted",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "pan_last4",
+   "fieldtype": "Data",
+   "label": "PAN ending",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "aadhaar",
+   "fieldtype": "Password",
+   "label": "Aadhaar number",
+   "description": "Stored encrypted",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "aadhaar_last4",
+   "fieldtype": "Data",
+   "label": "Aadhaar ending",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "nominee",
+   "fieldtype": "Small Text",
+   "label": "Nominee"
+  },
+  {
+   "fieldname": "family_details",
+   "fieldtype": "Small Text",
+   "label": "Details of family"
+  },
+  {
+   "fieldname": "present_address",
+   "fieldtype": "Small Text",
+   "label": "Present address"
+  },
+  {
+   "fieldname": "permanent_address",
+   "fieldtype": "Small Text",
+   "label": "Permanent address"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
   }
  ],
  "links": [],
- "modified": "2027-01-01 18:00:00",
+ "modified": "2027-01-02 12:00:00",
  "modified_by": "Administrator",
  "module": "SaralPay",
  "name": "SaralPay Employee",

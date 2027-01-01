@@ -63,6 +63,9 @@ async function change(action) {
 }
 const advance = () => change(locked.value ? 'mark_paid' : 'approve')
 
+const fromAttendance = (id) => store.entries[id].attendance.some(Boolean)
+const unmarked = (id) => store.state.attendance[id]?.unmarked ?? 0
+
 const uans = reactive({})
 const saveUan = (person) => saveDetail({ id: person.id, uan: uans[person.id] })
 async function saveDetail(employee) {
@@ -158,6 +161,10 @@ function move(event, row, column) {
             >
               <strong>{{ w.blocking ? 'Fix' : 'Check' }}:</strong> {{ w.message }}
             </p>
+            <p v-if="unmarked(person.id)" class="note note-check text-xs">
+              <strong>Check:</strong> {{ unmarked(person.id) }} {{ unmarked(person.id) === 1 ? 'day is' : 'days are' }} not
+              marked in Attendance, and counted as paid.
+            </p>
             <TextInput
               v-if="slipOf(person.id)?.warnings.some((w) => w.code === 'UAN')"
               v-model="uans[person.id]"
@@ -183,7 +190,7 @@ function move(event, row, column) {
               placeholder="0"
               :data-cell="`${i}-${j}`"
               :aria-label="`${label} for ${person.employee_name}`"
-              :disabled="locked"
+              :disabled="locked || (key === 'unpaid_days' && fromAttendance(person.id))"
               @keydown="move($event, i, j)"
             />
           </td>
@@ -204,7 +211,7 @@ function move(event, row, column) {
     </table>
   </div>
   <p class="mt-2 text-sm text-slate-600">
-    Select any amount to see how it was worked out. Professional Tax, LWF and TDS are not included yet.
+    Select any amount to see how it was worked out. Unpaid days come from Attendance for anyone marked there. Professional Tax, LWF and TDS are not included yet.
   </p>
 
   <Dialog v-model="open" :options="{ title: explaining?.title }">

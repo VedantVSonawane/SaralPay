@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, now_datetime
 
-from saralpay.payroll import calculate, encrypted_accounts, run_payload
+from saralpay.payroll import apply_attendance, calculate, encrypted_accounts, run_payload
 
 ENTRY_FIELDS = (
     "employee",
@@ -16,6 +16,7 @@ ENTRY_FIELDS = (
     "arrears",
     "reimbursement",
     "esic_zero_days_reason",
+    "attendance",
 )
 LOCK_FIELDS = (
     "status",
@@ -40,6 +41,8 @@ class SaralPayPayRun(Document):
             frappe.throw(_("An employee is listed twice in this pay run."))
         if self.flags.changing_status:
             return
+        if self.status == "Draft":
+            apply_attendance(self)
         before = self.get_doc_before_save()
         if not before:
             if self.status != "Draft" or any(self.get(f) for f in LOCK_FIELDS if f != "status"):
@@ -63,6 +66,7 @@ class SaralPayPayRun(Document):
             frappe.throw(
                 _("Mark {0} as paid, or return it to draft, before approving another month.").format(unpaid)
             )
+        apply_attendance(self)
         payload = run_payload(self)
         if not payload["employees"]:
             frappe.throw(_("There is no one to pay in this month."))
@@ -129,7 +133,9 @@ class SaralPayPayRun(Document):
 def _entries(doc):
     return [
         tuple(
-            str(row.get(f) or "") if f in ("employee", "esic_zero_days_reason") else flt(row.get(f))
+            str(row.get(f) or "")
+            if f in ("employee", "esic_zero_days_reason", "attendance")
+            else flt(row.get(f))
             for f in ENTRY_FIELDS
         )
         for row in doc.entries

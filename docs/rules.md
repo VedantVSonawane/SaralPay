@@ -25,6 +25,11 @@ text, then change `status` to `verified` and record the document in `source`.
 | Point | What the files do | Confidence |
 | --- | --- | --- |
 | Wage slip | Follows Form V, rule 52, Wages (Central) Rules, 2026 (G.S.R. 343(E), 8 May 2026); bank account shows only the last 4 digits | Read from the gazette. **State rules may need a different form** |
+| Registers | Forms I, IV and IX, rule 51, Wages (Central) Rules, 2026 (G.S.R. 343(E), 8 May 2026), kept for five years after the last entry. In Form IV the gazette numbers both Net Payment and Date of Payment as (28), and so do we | Read from the gazette. **Most small firms need their State's forms** |
+| Form IV allowances earned | Include bonus, arrears and reimbursements, listed in a note, so that the totals agree with net pay | **Assumption** |
+| Form IV date of payment | The day the pay run was marked paid | **Assumption** |
+| Form IV and IX days worked | Present 1, half day 0.5; paid leave, weekly offs and holidays 0 | **Assumption** |
+| Half day | The other half is unpaid | **Assumption** |
 | ECR columns | UAN, name, gross, EPF, EPS and EDLI wages, EPF share, EPS share, difference, NCP days, refund of advances, separated by `#~#` | Two secondary sources agree; EPFO's own file was not available |
 | ECR gross wages | All pay except reimbursements | **Assumption** |
 | ECR NCP days | Unpaid days while in service; a half day is rounded down; days before joining are left out | **Assumption.** India Payroll counts days before joining |

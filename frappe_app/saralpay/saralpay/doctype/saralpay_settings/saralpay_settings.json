@@ -9,7 +9,12 @@
   "headcount",
   "epf_registered",
   "esic_registered",
-  "epf_rate"
+  "epf_rate",
+  "register_section",
+  "employer_name",
+  "owner_name",
+  "pan_tan",
+  "lin"
  ],
  "fields": [
   {
@@ -48,11 +53,36 @@
    "label": "EPF rate (%)",
    "options": "12\n10",
    "reqd": 1
+  },
+  {
+   "fieldname": "register_section",
+   "fieldtype": "Section Break",
+   "label": "For the registers"
+  },
+  {
+   "fieldname": "employer_name",
+   "fieldtype": "Data",
+   "label": "Name of the employer"
+  },
+  {
+   "fieldname": "owner_name",
+   "fieldtype": "Data",
+   "label": "Name of the owner"
+  },
+  {
+   "fieldname": "pan_tan",
+   "fieldtype": "Data",
+   "label": "PAN or TAN of the employer"
+  },
+  {
+   "fieldname": "lin",
+   "fieldtype": "Data",
+   "label": "Labour Identification Number (LIN)"
   }
  ],
  "issingle": 1,
  "links": [],
- "modified": "2027-01-01 12:00:00",
+ "modified": "2027-01-02 12:00:00",
  "modified_by": "Administrator",
  "module": "SaralPay",
  "name": "SaralPay Settings",

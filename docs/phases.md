@@ -8,7 +8,8 @@ From the SRS week plan and the pitch deck roadmap.
 | 1b | Frappe and MariaDB in Docker; employee, attendance and payroll records; sign-in and roles (FR1, FR2, FR3) | Built, on Frappe only. See the first decision below |
 | 2 | Screens from the prototype; draft to approved to paid, locking and audit log (FR9, FR14) | Built |
 | 3 | Payslips, EPF ECR and ESIC files, due dates and challan numbers (FR7, FR15); bank payment list | Built; files not yet tried on the portals |
-| 4 | One State's registers (FR8), security checks, demo | Needs a State chosen |
+| 4a | Daily attendance; employee, wage and attendance registers in the Central forms (FR2, FR8) | Built |
+| 4b | One State's registers, security checks, demo | Needs a State chosen |
 | Later | PT, LWF, TDS, final settlement (FR17); more States; languages; employee self-service | Not started |
 
 ## Left out of the connected screens
@@ -30,6 +31,10 @@ contractors, TDS, CTC split and claiming a reimbursement with a receipt.
   it, because it has full account numbers. It uses the bank details locked at approval.
 - ESIC leavers are found from each employee's last working day. A month cannot be approved until each has a
   reason, because paid is final and the ESIC file could not be corrected afterwards.
+- Attendance is one short mark a day, typed or pasted from Excel. Unpaid days come from it for anyone with marks;
+  days not marked count as paid, and the Pay run page says how many there are.
+- Registers never show invented data. What SaralPay does not record is left blank to fill in by hand.
+- Aadhaar and PAN are optional and encrypted. Only an admin can open the employee register, which shows them in full.
 - The engine is separate from Frappe, so it can be tested quickly and a failed run saves nothing.
 - Money is `Decimal`. Floats are refused.
 - Rates and ceilings are dated data. A month before the first recorded rule is refused, not guessed.

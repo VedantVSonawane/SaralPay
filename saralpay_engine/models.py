@@ -66,6 +66,7 @@ class Employee:
     esic_number: str = field(default="", repr=False)
     father_or_spouse_name: str = field(default="", repr=False)
     designation: str = ""
+    department: str = ""
     bank_account: str = field(default="", repr=False)
     epf_member: bool = True
     eps_member: bool = True

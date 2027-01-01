@@ -3,13 +3,15 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { Button, FrappeUIProvider } from 'frappe-ui'
 import Onboarding from './views/Onboarding.vue'
 import Dashboard from './views/Dashboard.vue'
+import Attendance from './views/Attendance.vue'
 import PayRun from './views/PayRun.vue'
 import Salary from './views/Salary.vue'
 import Payslips from './views/Payslips.vue'
+import Registers from './views/Registers.vue'
 import { signOut } from './api'
 import { load, store, unsaved } from './store'
 
-const views = { Dashboard, 'Set up': Onboarding, 'Pay run': PayRun, 'Salary check': Salary, Payslips }
+const views = { Dashboard, 'Set up': Onboarding, Attendance, 'Pay run': PayRun, Payslips, Registers, 'Salary check': Salary }
 const page = ref('Dashboard')
 
 const warn = (event) => unsaved.value && event.preventDefault()

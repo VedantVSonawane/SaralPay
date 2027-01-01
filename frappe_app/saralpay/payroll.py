@@ -8,8 +8,10 @@ from frappe import _
 from frappe.utils import add_days, get_first_day, get_last_day, getdate
 from frappe.utils.password import decrypt, encrypt, get_decrypted_password
 
+from saralpay_engine.attendance import parse_month, summarise
 from saralpay_engine.bank import BankAccount, BankList, bank_list
 from saralpay_engine.filing import ESIC_LEAVING_REASONS
+from saralpay_engine.models import Period
 from saralpay_engine.payload import parse_json, run_from_dict, run_to_dict
 
 
@@ -100,6 +102,7 @@ def _employee(person) -> dict:
         "esic_number": person.esic_number or "",
         "father_or_spouse_name": person.family_name or "",
         "designation": person.designation or "",
+        "department": person.department or "",
         # Never the full number: this copy is kept with the approved pay run.
         "bank_account": f"XXXX{person.bank_last4}" if person.bank_last4 else "",
         "epf_member": bool(person.epf_member),
@@ -204,3 +207,55 @@ def payments(pay_run, result: dict) -> BankList | None:
         [(s["id"], s["name"], Decimal(s["net"])) for s in result["payslips"]],
         {name: BankAccount(**account) for name, account in accounts.items()},
     )
+
+
+def apply_attendance(pay_run) -> dict[str, dict]:
+    """Tidy the saved marks and work out unpaid days from them, for everyone whose attendance was entered."""
+    people = {p.name: p for p in employees_in(pay_run.month)}
+    when, totals = Period(**period(pay_run.month)), {}
+    for row in pay_run.entries:
+        person = people.get(row.employee)
+        if not row.attendance or not person:
+            continue
+        service = [getdate(d) if d else None for d in (person.joined_on, person.left_on)]
+        try:
+            days = parse_month(json.loads(row.attendance), when, *service)
+        except ValueError as error:
+            frappe.throw(_("Attendance for {0}, {1}").format(person.employee_name, error))
+        if not any(days):
+            row.attendance = None
+            continue
+        total = summarise(days, when, *service)
+        row.attendance = json.dumps([str(day or "") for day in days], separators=(",", ":"))
+        row.unpaid_days = float(total.unpaid)
+        totals[row.employee] = {"worked": float(total.worked), "unmarked": total.unmarked}
+    return totals
+
+
+def attendance_days(pay_run) -> dict[str, list]:
+    """Parsed marks by employee, for the registers."""
+    when = Period(**period(pay_run.month))
+    return {
+        row.employee: parse_month(json.loads(row.attendance), when)
+        for row in pay_run.entries
+        if row.attendance
+    }
+
+
+def register_record(person) -> dict:
+    """One employee as Form I needs it. The form asks for the full Aadhaar, PAN and bank account numbers."""
+    full, surname = person.employee_name, person.surname or ""
+    monthly = sum(Decimal(item["amount"]) for item in salary(person))
+    return {
+        **person,
+        "id": person.name,
+        "name": full.removesuffix(surname).strip() or full if surname else full,
+        "pay": f"{monthly:,} a month",
+        "pension": "EPS" if person.epf_member and person.eps_member else "",
+        "exit_reason": person.esic_leaving_reason if person.left_on else "",
+        **{
+            field: get_decrypted_password("SaralPay Employee", person.name, field, raise_exception=False)
+            or ""
+            for field in ("aadhaar", "pan", "bank_account")
+        },
+    }

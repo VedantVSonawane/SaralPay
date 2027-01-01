@@ -34,12 +34,13 @@ const saveFirm = () => attempt('Firm details saved', () => act('save_firm', { fi
 const blank = {
   employee_name: '', epf_member: true, eps_member: true, epf_on_actual_wages: false, has_disability: false,
   esic_covered_at_period_start: 'Not recorded', bank_last4: '', esic_leaving_reason: '',
+  gender: '', category: '', employment_type: '', pan_last4: '', aadhaar_last4: '',
 }
 const bankAgain = ref('')
 const checks = ['epf_member', 'eps_member', 'epf_on_actual_wages', 'has_disability']
 function edit(existing) {
-  person.value = { ...blank, ...existing, bank_account: '' }
-  person.value.esic_leaving_reason ||= ''
+  person.value = { ...blank, ...existing, bank_account: '', pan: '', aadhaar: '' }
+  for (const key of ['esic_leaving_reason', 'gender', 'category', 'employment_type']) person.value[key] ||= ''
   bankAgain.value = ''
   for (const key of checks) person.value[key] = Boolean(person.value[key])
   for (const [key] of pay) person.value[key] ||= ''
@@ -62,13 +63,30 @@ async function remove(p) {
   removing.value = ''
 }
 const fields = [
-  ['employee_name', 'Full name, as on the UAN'], ['family_name', 'Father’s or spouse’s name'], ['designation', 'Designation'],
+  ['employee_name', 'Full name, as on the UAN'], ['family_name', 'Father’s or spouse’s name'], ['designation', 'Designation'], ['department', 'Department'],
   ['date_of_birth', 'Date of birth', 'date'], ['joined_on', 'Joined on', 'date'], ['left_on', 'Last working day', 'date'],
   ['uan', 'UAN (12 digits)'], ['esic_number', 'ESIC number (10 digits)'], ['ifsc', 'IFSC of the bank branch'],
 ]
 const pay = [
   ['basic', 'Basic (₹ a month)'], ['da', 'Dearness allowance (₹)'], ['hra', 'HRA (₹)'],
   ['special', 'Special allowance (₹)'], ['advance_outstanding', 'Advance outstanding (₹)'], ['advance_instalment', 'Monthly instalment (₹)'],
+]
+const firmFields = [
+  ['employer_name', 'Name of the employer'], ['owner_name', 'Name of the owner'],
+  ['pan_tan', 'PAN or TAN of the employer'], ['lin', 'Labour Identification Number (LIN)'],
+]
+const choices = (...values) => [{ label: 'Not recorded', value: '' }, ...values.map((v) => ({ label: v, value: v }))]
+const registerChoices = [
+  ['gender', 'Gender', choices('Female', 'Male', 'Transgender')],
+  ['category', 'Skill category', choices('Highly Skilled', 'Skilled', 'Semi skilled', 'Unskilled')],
+  ['employment_type', 'Type of employment', choices('Permanent', 'Temporary', 'Fixed Term', 'Trainee', 'Badli')],
+]
+const registerFields = [
+  ['surname', 'Surname'], ['place_of_birth', 'Place of birth'], ['nationality', 'Nationality'], ['education', 'Education level'],
+  ['posting', 'Details of posting'], ['promotion', 'Promotion'], ['mobile', 'Mobile number'], ['bank_name', 'Bank name'],
+  ['service_book', 'Service book number'], ['identification_mark', 'Mark of identification'], ['nominee', 'Nominee'],
+  ['family_details', 'Details of family'], ['present_address', 'Present address'], ['permanent_address', 'Permanent address'],
+  ['remarks', 'Remarks'],
 ]
 const covered = [
   { label: 'Not recorded', value: 'Not recorded' }, { label: 'Yes', value: 'Yes' }, { label: 'No', value: 'No' },
@@ -91,6 +109,7 @@ const covered = [
           :options="[{ label: '12%', value: '12' }, { label: '10%', value: '10' }]"
           :disabled="!isAdmin"
         />
+        <FormControl v-for="[key, label] in firmFields" :key="key" v-model="firm[key]" :label="label" :disabled="!isAdmin" />
         <FormControl v-model="firm.epf_registered" type="checkbox" label="Registered for EPF" :disabled="!isAdmin" />
         <FormControl v-model="firm.esic_registered" type="checkbox" label="Registered for ESIC" :disabled="!isAdmin" />
       </div>
@@ -157,6 +176,21 @@ const covered = [
         <FormControl v-model="person.has_disability" type="checkbox" label="Person with disability (higher ESIC ceiling)" />
         <FormControl v-model="person.esic_covered_at_period_start" type="select" label="Covered by ESIC on the last 1 April or 1 October?" :options="covered" />
       </div>
+      <details class="mt-5">
+        <summary class="cursor-pointer text-sm font-semibold">More details for the employee register (optional)</summary>
+        <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <FormControl v-for="[key, label, options] in registerChoices" :key="key" v-model="person[key]" type="select" :label="label" :options="options" />
+          <FormControl v-for="[key, label] in registerFields" :key="key" v-model="person[key]" :label="label" />
+          <FormControl
+            v-for="[key, label] in [['pan', 'PAN'], ['aadhaar', 'Aadhaar number']]"
+            :key="key"
+            v-model="person[key]"
+            :label="label"
+            autocomplete="off"
+            :placeholder="person[`${key}_last4`] ? `Saved, ending ${person[`${key}_last4`]}. Type to replace` : 'Stored encrypted'"
+          />
+        </div>
+      </details>
       <p v-if="error" role="alert" class="mt-3 text-sm text-red-700">{{ error }}</p>
       <div class="mt-4 flex gap-2">
         <Button class="brand" variant="solid" type="submit" label="Save employee" :disabled="working" />

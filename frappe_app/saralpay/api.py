@@ -10,20 +10,25 @@ from frappe import _
 from frappe.utils import getdate, nowdate
 
 from saralpay.payroll import (
+    apply_attendance,
     approved_run,
+    attendance_days,
     calculate,
     employees_in,
     esic_leavers,
     firm_payload,
     payments,
     period,
+    register_record,
     run_payload,
     salary,
 )
 from saralpay.saralpay.doctype.saralpay_pay_run.saralpay_pay_run import ENTRY_FIELDS
 
 ROLES = ("SaralPay Admin", "SaralPay Accountant")
-FIRM_FIELDS = ("firm_name", "address", "headcount", "epf_registered", "esic_registered", "epf_rate")
+FIRM_FIELDS = ("firm_name", "address", "headcount", "epf_registered", "esic_registered", "epf_rate",
+               "employer_name", "owner_name", "pan_tan", "lin")  # fmt: skip
+SECRETS = {"bank_account": "bank_last4", "pan": "pan_last4", "aadhaar": "aadhaar_last4"}
 EMPLOYEE_FIELDS = (
     "employee_name", "designation", "family_name", "date_of_birth", "joined_on", "left_on",
     "basic", "da", "hra", "special", "advance_outstanding", "advance_instalment",
@@ -31,6 +36,9 @@ EMPLOYEE_FIELDS = (
     "ifsc",
     "esic_leaving_reason", "esic_number", "epf_member", "eps_member", "epf_on_actual_wages", "has_disability",
     "esic_covered_at_period_start",
+    "department", "surname", "gender", "place_of_birth", "nationality", "education", "category", "employment_type",
+    "posting", "promotion", "mobile", "bank_name", "service_book", "identification_mark", "nominee",
+    "family_details", "present_address", "permanent_address", "remarks",
 )  # fmt: skip
 
 
@@ -60,7 +68,7 @@ def _run(month: str, lock: bool = False):
 def _person(record) -> dict:
     return {
         "id": record.name,
-        "bank_last4": record.bank_last4 or "",
+        **{last4: record.get(last4) or "" for last4 in SECRETS.values()},
         **{
             f: str(record.get(f)) if record.get(f) and f.endswith(("_on", "_birth")) else record.get(f)
             for f in EMPLOYEE_FIELDS
@@ -70,9 +78,10 @@ def _person(record) -> dict:
 
 def _state(month: str) -> dict:
     run = _run(month)
-    error, result = "", None
+    error, result, attendance = "", None, {}
     if run.status == "Draft":
         try:
+            attendance = apply_attendance(run)
             result = calculate(run_payload(run))
         except frappe.ValidationError as problem:
             error = str(problem)
@@ -89,7 +98,14 @@ def _state(month: str) -> dict:
         "version": str(run.modified or ""),
         "epf_challan": run.epf_challan or "",
         "esic_challan": run.esic_challan or "",
-        "entries": {row.employee: {f: row.get(f) for f in ENTRY_FIELDS[1:]} for row in run.entries},
+        "entries": {
+            row.employee: {
+                **{f: row.get(f) for f in ENTRY_FIELDS[1:]},
+                "attendance": json.loads(row.attendance) if row.attendance else [],
+            }
+            for row in run.entries
+        },
+        "attendance": attendance,
         "employees": [_person(p) for p in frappe.get_all("SaralPay Employee", fields=["*"], order_by="name")],
         "in_month": [p.name for p in employees_in(month)],
         "firm": {f: firm.get(f) for f in FIRM_FIELDS},
@@ -162,8 +178,9 @@ def save_employee(employee: dict, month: str) -> dict:
     else:
         doc = frappe.new_doc("SaralPay Employee")
     doc.update({f: employee[f] if employee[f] != "" else None for f in EMPLOYEE_FIELDS if f in employee})
-    if employee.get("bank_account"):
-        doc.bank_account = str(employee["bank_account"]).strip()
+    for field in SECRETS:
+        if employee.get(field):
+            doc.set(field, str(employee[field]).strip())
     doc.save()
     return _state(_month(month))
 
@@ -198,9 +215,12 @@ def save_entries(month: str, entries: dict, version: str = "") -> dict:
     rows = []
     for employee, entry in entries.items():
         values = {f: entry.get(f) or None for f in ENTRY_FIELDS[1:]}
+        marks = [str(mark or "").strip() for mark in values["attendance"] or []]
+        values["attendance"] = json.dumps(marks) if any(marks) else None
         if employee in allowed and any(values.values()):
             rows.append({"employee": employee, **values})
     run.set("entries", rows)
+    apply_attendance(run)
     calculate(run_payload(run))
     run.save()
     return _state(month)
@@ -301,3 +321,39 @@ def bank_file(month: str):
     frappe.local.response.filename = f"bank-payments-{month}.xls"
     frappe.local.response.filecontent = bank_xls(listed, Period(**period(month)))
     frappe.local.response.type = "download"
+
+
+@frappe.whitelist()
+def register(form: str, month: str) -> str:
+    """A register in the Central form, as a page to print."""
+    from saralpay_engine import registers
+
+    _check()
+    settings = frappe.get_doc("SaralPay Settings")
+    firm = registers.Establishment(
+        settings.firm_name or "",
+        settings.employer_name or "",
+        settings.owner_name or "",
+        settings.pan_tan or "",
+        settings.lin or "",
+    )
+    if form == "employees":
+        frappe.only_for("SaralPay Admin")  # has full Aadhaar, PAN and bank account numbers
+        people = frappe.get_all("SaralPay Employee", fields=["*"], order_by="name")
+        if not people:
+            frappe.throw(_("Add employees first."))
+        return registers.employee_register_html(firm, [register_record(p) for p in people])
+    pay_run = _run(month)
+    if form == "attendance":
+        draft = pay_run.status == "Draft"
+        if draft:
+            apply_attendance(pay_run)
+        return registers.attendance_register_html(
+            approved_run(pay_run), firm, attendance_days(pay_run), draft
+        )
+    if form != "wages":
+        frappe.throw(_("Unknown register"))
+    if pay_run.status == "Draft":
+        frappe.throw(_("Approve the pay run first, so the amounts in the wage register cannot change."))
+    paid_on = getdate(pay_run.paid_on) if pay_run.paid_on else None
+    return registers.wage_register_html(approved_run(pay_run), firm, attendance_days(pay_run), paid_on)
