@@ -13,6 +13,7 @@
   "state",
   "pt_registered",
   "lwf_registered",
+  "deduct_tds",
   "register_section",
   "employer_name",
   "owner_name",
@@ -76,6 +77,12 @@
    "default": "0"
   },
   {
+   "fieldname": "deduct_tds",
+   "fieldtype": "Check",
+   "label": "Deduct income tax (TDS) from salaries",
+   "default": "1"
+  },
+  {
    "fieldname": "register_section",
    "fieldtype": "Section Break",
    "label": "For the registers"
@@ -103,7 +110,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2027-01-03 12:00:00",
+ "modified": "2027-01-05 12:00:00",
  "modified_by": "Administrator",
  "module": "SaralPay",
  "name": "SaralPay Settings",

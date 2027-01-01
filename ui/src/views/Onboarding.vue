@@ -11,6 +11,7 @@ const firm = reactive({
   pt_registered: Boolean(store.state.firm.pt_registered),
   lwf_registered: Boolean(store.state.firm.lwf_registered),
   state: store.state.firm.state || '',
+  deduct_tds: Boolean(store.state.firm.deduct_tds),
 })
 const firmError = ref('')
 const person = ref(null)
@@ -36,18 +37,19 @@ const saveFirm = () => attempt('Firm details saved', () => act('save_firm', { fi
 
 const blank = {
   employee_name: '', epf_member: true, eps_member: true, epf_on_actual_wages: false, has_disability: false,
-  pt_exempt: false, lwf_excluded: false,
+  pt_exempt: false, lwf_excluded: false, old_regime: false,
   esic_covered_at_period_start: 'Not recorded', bank_last4: '', esic_leaving_reason: '',
   gender: '', category: '', employment_type: '', pan_last4: '', aadhaar_last4: '',
 }
 const bankAgain = ref('')
-const checks = ['epf_member', 'eps_member', 'epf_on_actual_wages', 'has_disability', 'pt_exempt', 'lwf_excluded']
+const checks = ['epf_member', 'eps_member', 'epf_on_actual_wages', 'has_disability', 'pt_exempt', 'lwf_excluded', 'old_regime']
 function edit(existing) {
   person.value = { ...blank, ...existing, bank_account: '', pan: '', aadhaar: '' }
   for (const key of ['esic_leaving_reason', 'gender', 'category', 'employment_type']) person.value[key] ||= ''
   bankAgain.value = ''
   for (const key of checks) person.value[key] = Boolean(person.value[key])
-  for (const [key] of pay) person.value[key] ||= ''
+  for (const [key] of [...pay, ...taxFields]) person.value[key] ||= ''
+  taxBefore = taxOf(person.value)
   error.value = ''
   setTimeout(() => form.value?.scrollIntoView({ behavior: 'smooth' }))
 }
@@ -58,6 +60,12 @@ async function save() {
   }
   const p = { ...person.value }
   for (const [key] of pay) p[key] = Number(p[key]) || 0
+  // Sent only when changed, because saving them replaces any details kept for another tax year
+  const changed = taxOf(p) !== taxBefore
+  for (const key of ['old_regime', ...taxFields.map(([k]) => k)]) {
+    if (changed) p[key] = Number(p[key]) || 0
+    else delete p[key]
+  }
   if (await attempt(`${p.employee_name} saved`, () => act('save_employee', { employee: p }), error)) person.value = null
 }
 const listError = ref('')
@@ -75,6 +83,14 @@ const pay = [
   ['basic', 'Basic (₹ a month)'], ['da', 'Dearness allowance (₹)'], ['hra', 'HRA (₹)'],
   ['special', 'Special allowance (₹)'], ['advance_outstanding', 'Advance outstanding (₹)'], ['advance_instalment', 'Monthly instalment (₹)'],
 ]
+const taxFields = [
+  ['outside_salary', 'Taxable pay since 1 April not in SaralPay (₹)'], ['outside_tds', 'Income tax deducted from that pay (₹)'],
+  ['other_income', 'Other income they declared (₹)'], ['other_tds', 'Tax deducted from other income (₹)'],
+]
+const claims = ['tax_claims', 'Exemptions and deductions accepted for the year (₹)']
+taxFields.push(claims)
+const taxOf = (p) => JSON.stringify([Boolean(p.old_regime), ...taxFields.map(([key]) => Number(p[key]) || 0)])
+let taxBefore = ''
 const firmFields = [
   ['employer_name', 'Name of the employer'], ['owner_name', 'Name of the owner'],
   ['pan_tan', 'PAN or TAN of the employer'], ['lin', 'Labour Identification Number (LIN)'],
@@ -123,6 +139,7 @@ const covered = [
         <FormControl v-for="[key, label] in firmFields" :key="key" v-model="firm[key]" :label="label" :disabled="!isAdmin" />
         <FormControl v-model="firm.epf_registered" type="checkbox" label="Registered for EPF" :disabled="!isAdmin" />
         <FormControl v-model="firm.esic_registered" type="checkbox" label="Registered for ESIC" :disabled="!isAdmin" />
+        <FormControl v-model="firm.deduct_tds" type="checkbox" label="Deduct income tax (TDS) from salaries" :disabled="!isAdmin" />
         <template v-if="firm.state">
           <FormControl v-model="firm.pt_registered" type="checkbox" label="Registered for Profession Tax (PTRC)" :disabled="!isAdmin" />
           <FormControl v-model="firm.lwf_registered" type="checkbox" label="Registered for the Labour Welfare Fund" :disabled="!isAdmin" />
@@ -204,13 +221,45 @@ const covered = [
         </template>
         <FormControl v-model="person.esic_covered_at_period_start" type="select" label="Covered by ESIC on the last 1 April or 1 October?" :options="covered" />
       </div>
+      <template v-if="firm.deduct_tds">
+        <h3 class="mb-1 mt-5 text-sm font-semibold">Income tax for {{ store.state.tax_year }}</h3>
+        <p class="mb-2 text-sm text-slate-600">
+          Everyone is in the default regime unless they opt out. Enter pay and tax from a previous employer, or from months before
+          you used SaralPay, as shown on their Form 130 or old payslips.
+        </p>
+      </template>
+      <h3 v-else class="mb-2 mt-5 text-sm font-semibold">Income tax</h3>
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <FormControl
+          v-model="person.pan"
+          label="PAN"
+          autocomplete="off"
+          :placeholder="person.pan_last4 ? `Saved, ending ${person.pan_last4}. Type to replace` : 'Stored encrypted'"
+        />
+        <template v-if="firm.deduct_tds">
+          <FormControl
+            v-for="[key, label] in taxFields.filter((f) => f !== claims || person.old_regime)"
+            :key="key"
+            v-model="person[key]"
+            :label="label"
+            type="number"
+            min="0"
+            step="any"
+          />
+          <FormControl v-model="person.old_regime" type="checkbox" label="Opted out of the default regime (old regime)" />
+        </template>
+      </div>
+      <p v-if="firm.deduct_tds && person.old_regime" class="mt-2 text-sm text-slate-600">
+        Include HRA exemption, their own EPF, insurance and home loan interest, after checking the proof in their Form 124. The standard
+        deduction and Profession Tax are taken off automatically.
+      </p>
       <details class="mt-5">
         <summary class="cursor-pointer text-sm font-semibold">More details for the employee register (optional)</summary>
         <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <FormControl v-for="[key, label, options] in registerChoices" :key="key" v-model="person[key]" type="select" :label="label" :options="options" />
           <FormControl v-for="[key, label] in registerFields" :key="key" v-model="person[key]" :label="label" />
           <FormControl
-            v-for="[key, label] in [['pan', 'PAN'], ['aadhaar', 'Aadhaar number']]"
+            v-for="[key, label] in [['aadhaar', 'Aadhaar number']]"
             :key="key"
             v-model="person[key]"
             :label="label"

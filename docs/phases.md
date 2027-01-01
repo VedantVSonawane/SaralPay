@@ -10,13 +10,14 @@ From the SRS week plan and the pitch deck roadmap.
 | 3 | Payslips, EPF ECR and ESIC files, due dates and challan numbers (FR7, FR15); bank payment list | Built; files not yet tried on the portals |
 | 4a | Daily attendance; employee, wage and attendance registers (FR2, FR8) | Built |
 | 4b | Maharashtra: Profession Tax, Labour Welfare Fund, registers and wage slip; [rule check](rules.md); [security check](security.md); [demo](demo.md) | Built |
+| 5 | Income tax on salary: monthly TDS, both regimes, due dates, Form 138 worksheet (part of FR17) | Built; the statement and Form 130 are made on the tax portal |
 | Next | An accountant's check of the rules; trying the files on the portals; HTTPS hosting | Needs your team |
-| Later | TDS and final settlement (rest of FR17); annual returns; employee import; more States; languages; employee self-service | Not started |
+| Later | Final settlement (rest of FR17); annual returns; employee import; more States; languages; employee self-service | Not started |
 
 ## Left out of the connected screens
 
 The prototype had these with made-up calculations. They return when the engine supports them:
-contractors, TDS, CTC split and claiming a reimbursement with a receipt.
+contractors, CTC split and claiming a reimbursement with a receipt.
 
 ## Decisions
 
@@ -35,6 +36,9 @@ contractors, TDS, CTC split and claiming a reimbursement with a receipt.
 - Attendance is one short mark a day, typed or pasted from Excel. Unpaid days come from it for anyone with marks;
   days not marked count as paid, and the Pay run page says how many there are.
 - Maharashtra is the first State. Without a State, SaralPay uses only the national rules and forms.
+- Income tax details (regime, claims, earlier pay) belong to one tax year and are ignored in the next.
+- A month with income tax due cannot be approved while earlier months of the tax year are missing, because the tax would
+  be wrong.
 - Registers never show invented data. What SaralPay does not record is left blank to fill in by hand.
 - Aadhaar and PAN are optional and encrypted. Only an admin can open the employee register, which shows them in full.
 - The engine is separate from Frappe, so it can be tested quickly and a failed run saves nothing.

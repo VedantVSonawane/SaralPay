@@ -11,8 +11,8 @@ guest, and checking the packages. This was our own check, not an independent pen
 | An accountant approving or paying | Only an admin can approve, reopen or mark paid, including through Frappe's own API |
 | Approved amounts being changed | Inputs, amounts and bank details are locked at approval. Paid is final |
 | Pay redirected to another account | The dashboard names anyone whose bank details changed since the last paid month |
-| Aadhaar, PAN and bank numbers leaking | Stored encrypted. Screens and payslips show only the last four characters. Full numbers appear only in the admin's bank list and employee register |
-| Downloads nobody knows about | Taking out payslips and filing files, the bank list or the employee register is recorded with the person and time, in Frappe's Access Log |
+| Aadhaar, PAN and bank numbers leaking | Stored encrypted. Screens and payslips show only the last four characters. Full numbers appear only in the admin's bank list, income tax worksheet and employee register |
+| Downloads nobody knows about | Taking out payslips and filing files, the bank list, the income tax worksheet or the employee register is recorded with the person and time, in Frappe's Access Log |
 | Forged requests from another site | Saving needs a token from the signed-in page |
 | Code hidden in a name | Text is escaped in payslips and registers, which open in a frame that cannot run scripts |
 | Guessed passwords | Setup creates random ones. Five wrong tries lock the account for a while |

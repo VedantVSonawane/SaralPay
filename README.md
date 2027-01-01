@@ -3,8 +3,8 @@
 Open-source payroll for small Indian firms that explains every rupee. See `SRS_SaralPay.docx` for the
 requirements and [docs/phases.md](docs/phases.md) for what is built.
 
-Built first for Maharashtra: EPF, ESIC, Profession Tax, the Labour Welfare Fund, and the State's registers and wage
-slip.
+Built first for Maharashtra: EPF, ESIC, Profession Tax, the Labour Welfare Fund, income tax (TDS), and the State's
+registers and wage slip.
 
 This is a student project in development. We checked the rules against official sources where we could, but no
 accountant has, and no filing file has been tried on a portal. Do not use it for real payroll yet. See
@@ -22,12 +22,15 @@ Then open http://localhost:8200 and sign in. The script creates `deploy/.env` wi
 
 | Sign in as | Password in `deploy/.env` | Can do |
 | --- | --- | --- |
-| `owner@example.com` | `DEMO_OWNER_PASSWORD` | Everything, including approving, paying, the bank payment list and the employee register |
+| `owner@example.com` | `DEMO_OWNER_PASSWORD` | Everything, including approving, paying, the bank payment list, the income tax worksheet and the employee register |
 | `accountant@example.com` | `DEMO_ACCOUNTANT_PASSWORD` | Employees, attendance, monthly entries, payslips, files and the other registers |
 | `Administrator` | `ADMIN_PASSWORD` | Add users and roles at http://localhost:8200/desk |
 
 The passwords are used only when the database is first created, so changing the file later does not change
 them. Set `LOAD_DEMO=0` before the first start to begin without the made-up people and sign-ins.
+
+The build uses a small working folder in your temporary files. To put it on another drive, add a line such as
+`BUILD_DIR=D:\SaralPay-build` to `deploy/.env`.
 
 Run the script again after changing any code. Your data is kept. From the `deploy` folder:
 

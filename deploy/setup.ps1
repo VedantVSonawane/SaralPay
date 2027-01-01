@@ -18,7 +18,9 @@ if (-not (Test-Path .env)) {
 }
 
 # Docker cannot reliably read files synced by OneDrive, so build from a plain copy.
-$copy = Join-Path ([IO.Path]::GetTempPath()) 'saralpay-build'
+# To keep it off a full C: drive, set BUILD_DIR in .env, such as BUILD_DIR=D:\SaralPay-build
+$chosen = Select-String -Path .env -Pattern '^BUILD_DIR=(.+)$'
+$copy = if ($chosen) { $chosen.Matches[0].Groups[1].Value.Trim() } else { Join-Path ([IO.Path]::GetTempPath()) 'saralpay-build' }
 foreach ($folder in 'saralpay_engine', 'frappe_app', 'ui', 'deploy') {
     robocopy "$PSScriptRoot\..\$folder" "$copy\$folder" /MIR /XD node_modules dist __pycache__ /XF .env /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Could not copy $folder" }

@@ -17,6 +17,8 @@
   "esic_challan",
   "pt_challan",
   "lwf_challan",
+  "tds_challan",
+  "tds_deposited_on",
   "entries_section",
   "entries",
   "locked",
@@ -106,6 +108,16 @@
    "label": "Labour Welfare Fund receipt number"
   },
   {
+   "fieldname": "tds_challan",
+   "fieldtype": "Data",
+   "label": "Income tax (TDS) challan number"
+  },
+  {
+   "fieldname": "tds_deposited_on",
+   "fieldtype": "Date",
+   "label": "Income tax deposited on"
+  },
+  {
    "fieldname": "entries_section",
    "fieldtype": "Section Break",
    "label": "Entries"
@@ -148,7 +160,7 @@
   }
  ],
  "links": [],
- "modified": "2027-01-03 12:00:00",
+ "modified": "2027-01-05 12:00:00",
  "modified_by": "Administrator",
  "module": "SaralPay",
  "name": "SaralPay Pay Run",

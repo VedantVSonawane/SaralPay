@@ -1,6 +1,6 @@
 # Demo script
 
-About 6 minutes, with made-up people. The amounts below are what the demo shows for **December 2026**.
+About 7 minutes, with made-up people. The amounts below are what the demo shows for **December 2026**.
 
 ## Before you start
 
@@ -13,22 +13,24 @@ About 6 minutes, with made-up people. The amounts below are what the demo shows 
 
 | Time | Do | Say |
 | --- | --- | --- |
-| 0:00 | Open **Dashboard** | "Small firms run payroll in Excel. SaralPay works out the month and explains every rupee." Net pay is ₹71,754 for three people |
+| 0:00 | Open **Dashboard** | "Small firms run payroll in Excel. SaralPay works out the month and explains every rupee." Net pay is ₹1,81,184 for four people |
 | 0:40 | Open **Pay run**. Select Ravi's **EPF**, ₹3,000 | "Each amount shows its base, rate and rule. EPF stops at the ₹25,000 ceiling" |
 | 1:20 | Change the month to **September 2026**, and select Ravi's EPF, ₹2,360 | "The ceiling rose on 17 September, so that month is worked out day by day, the way EPFO's own FAQ does it" |
 | 2:00 | Go back to **December**. Select **PT, LWF** for Ravi, then for Asha | "These are Maharashtra's. Ravi pays ₹200 Profession Tax. Asha pays none, because women pay only above ₹25,000. Everyone pays ₹25 to the Labour Welfare Fund in June and December" |
-| 2:40 | Point to Imran's notes | "It stops mistakes. His UAN is missing, so this month cannot be approved" |
-| 3:00 | Type `100000000003` as his UAN and press Enter. Select **Mark approved** | "Now the amounts are locked. The accountant can prepare a pay run, but only the owner can approve it" |
-| 3:40 | Open **Payslips** and choose Ravi | "This is the State's Form V, with the reasons below it" |
-| 4:10 | Open **Registers** and choose the wage register | "Form IV, as Maharashtra's 2026 rules ask, ready to print" |
-| 4:40 | Open **Dashboard**. Download the ZIP, then the bank list | "The EPF and ESIC files, the payment list, and what is due to the government by which date" |
-| 5:20 | Open **Salary check**. Enter basic 15000, HRA 15000, and clear the special allowance | "Half the salary is HRA, so the 50% rule adds ₹957.50 to wages. EPF is ₹1,915, not ₹1,800" |
+| 2:40 | Select Neha's **Income tax**, ₹7,345 | "It estimates her whole year: ₹13,65,000 after the standard deduction, so ₹88,140 of tax. ₹58,760 was deducted before December, and the rest is spread over four months" |
+| 3:20 | Point to Imran's notes | "It stops mistakes. His UAN is missing, so this month cannot be approved" |
+| 3:40 | Type `100000000003` as his UAN and press Enter. Select **Mark approved** | "Now the amounts are locked. The accountant can prepare a pay run, but only the owner can approve it" |
+| 4:20 | Open **Payslips** and choose Ravi | "This is the State's Form V, with the reasons below it" |
+| 4:50 | Open **Registers** and choose the wage register | "Form IV, as Maharashtra's 2026 rules ask, ready to print" |
+| 5:20 | Open **Dashboard**. Download the ZIP, then the bank list | "The EPF and ESIC files, the payment list, and what is due to the government by which date" |
+| 6:00 | Open **Salary check**. Enter basic 15000, HRA 15000, and clear the special allowance | "Half the salary is HRA, so the 50% rule adds ₹957.50 to wages. EPF is ₹1,915, not ₹1,800" |
 
 ## Be honest about
 
 - We checked the rules against official sources where we could. No accountant has checked them.
 - The EPF and ESIC files have not been tried on the portals.
-- TDS, final settlement and other States are not built. SaralPay does not move money.
+- SaralPay works out TDS, but the quarterly statement and Form 130 are made on the tax portal.
+- Final settlement and other States are not built. SaralPay does not move money.
 - It runs on this computer only. Hosting it needs HTTPS. See [security.md](security.md).
 
 ## Likely questions
@@ -37,7 +39,7 @@ About 6 minutes, with made-up people. The amounts below are what the demo shows 
 
 **What if the law changes?** Rates are dated records in `saralpay_engine/rules/`. Old months keep their old rules.
 
-**How do you know it is right?** Each rule names its source, and 114 automatic tests include EPFO's own worked example.
+**How do you know it is right?** Each rule names its source, and 145 automatic tests include EPFO's own worked example.
 
 **Is employee data safe?** Aadhaar, PAN and bank numbers are encrypted, full numbers are for the owner only, and each
 download of them is recorded. See [security.md](security.md) for what is left to do.

@@ -91,7 +91,9 @@ def month(owner):
     for _ in range(50):
         year, number = random.randint(2040, 2098), random.randint(1, 12)
         chosen = f"{year}-{number:02}"
-        states = [owner.ok("get_state", month=m) for m in (chosen, month_after(chosen))]
+        # A draft in the month before would hold up income tax
+        before = f"{year - (number == 1)}-{(number - 2) % 12 + 1:02}"
+        states = [owner.ok("get_state", month=m) for m in (chosen, month_after(chosen), before)]
         # Someone who left the month before would also have to be reported
         if not any(s["version"] or s["esic_leavers"] for s in states):
             return chosen
@@ -118,11 +120,14 @@ def add_person(who, month, **fields):
 
 
 def prepare(who, month):
-    """The demo employees are in every month; give Imran a UAN so the run can be approved."""
+    """The demo employees are in every month. Fill in Imran's UAN, and the earlier pay of anyone who owes income tax."""
     state = who.ok("get_state", month=month)
     for p in state["employees"]:
         if p["id"] in state["in_month"] and not p["uan"]:
-            who.ok("save_employee", employee={"id": p["id"], "uan": "100000000003"}, month=month)
+            state = who.ok("save_employee", employee={"id": p["id"], "uan": "100000000003"}, month=month)
+    for slip in state["result"]["payslips"]:
+        if any(w["code"] == "TDS_HISTORY" for w in slip["warnings"]):
+            who.ok("save_employee", employee={"id": slip["id"], "outside_salary": 1}, month=month)
 
 
 def test_guests_see_only_the_sign_in_page():
@@ -281,6 +286,7 @@ def test_esic_leaver_is_reported_the_month_after(owner, month):
     after = month_after(month)
     person = add_person(owner, month, employee_name="Leaver Person")
     prepare(owner, month)
+    prepare(owner, after)
     assert owner.ok("get_state", month=month)["esic_leavers"] == []
     state = owner.ok("get_state", month=after)
     assert [(x["id"], x["reason"]) for x in state["esic_leavers"]] == [(person, "")]
@@ -378,6 +384,72 @@ def test_changed_bank_details_are_pointed_out(owner, accountant, month):
     assert owner.ok("get_state", month=following)["bank"]["changed"] == []
     accountant.ok("save_employee", employee={"id": person, "bank_account": "99998888"}, month=following)
     assert owner.ok("get_state", month=following)["bank"]["changed"] == ["Test Person"]
+
+
+def tds_of(state, person):
+    slip = next(s for s in state["result"]["payslips"] if s["id"] == person)
+    return float(next(x["amount"] for x in slip["deductions"] if x["code"] == "TDS"))
+
+
+def test_income_tax_carries_over_and_fills_the_quarterly_worksheet(owner, accountant):
+    """Two months of one quarter: the second counts what the first deducted."""
+    xlrd = pytest.importorskip("xlrd")
+    for _ in range(50):
+        first = f"{random.randint(2040, 2098)}-{random.choice(['04', '07', '10'])}"
+        second = month_after(first)
+        before = f"{first[:5]}{int(first[5:]) - 1:02}"
+        if not any(
+            owner.ok("get_state", month=m)["version"] for m in (before, first, second, month_after(second))
+        ):
+            break
+    person = add_person(
+        accountant, first, employee_name="Tax Person", left_on="", basic=120000, advance_outstanding=0,
+        advance_instalment=0, pan="ABCPE1234F", esic_covered_at_period_start="No",
+    )  # fmt: skip
+    prepare(accountant, first)
+    state = accountant.ok("get_state", month=first)
+    left = {"04": 12, "07": 9, "10": 6}[first[5:]]
+    pay = 120000 * left
+    due = tds_of(state, person)
+    assert (due > 0) == (pay - 75000 > 1200000)
+    # A declared previous employer: together a full year at 1,20,000, so 88,140 of tax
+    before = {"outside_salary": 120000 * (12 - left), "outside_tds": 7345 * (12 - left)}
+    state = accountant.ok("save_employee", employee={"id": person, **before}, month=first)
+    assert tds_of(state, person) == 7345
+    # The next month waits while this one is still a draft
+    state = accountant.ok("save_entries", month=first, entries={person: {"bonus": 0}}, version="")
+    ahead = accountant.ok("get_state", month=second)["result"]["payslips"]
+    ahead = next(s for s in ahead if s["id"] == person)
+    assert "TDS_HISTORY" in {w["code"] for w in ahead["warnings"] if w["blocking"]}
+    path = f"/api/method/saralpay.api.tds_file?month={first}"
+    assert accountant.request(path)[0] == 403
+    assert owner.request(path)[0] == 417  # nothing approved yet
+
+    state = owner.ok("change_status", month=first, action="approve", version=state["version"])
+    assert "Income tax (TDS)" in {d["name"] for d in state["result"]["dues"]}
+    owner.ok("change_status", month=first, action="mark_paid", version=state["version"])
+    accountant.ok(
+        "save_challans", month=first, challans={"tds_challan": "T1", "tds_deposited_on": "2026-12-05"}
+    )
+    # A bonus next month is spread over the months left, on top of what was already deducted
+    state = accountant.ok("save_entries", month=second, entries={person: {"bonus": 60000}}, version="")
+    extra = 60000 * 0.15 * 1.04
+    assert tds_of(state, person) == round(7345 + extra / (left - 1))
+
+    # The details belong to one tax year
+    after_year = f"{int(first[:4]) + 1}-04"
+    saved = next(p for p in owner.ok("get_state", month=after_year)["employees"] if p["id"] == person)
+    assert saved["outside_salary"] == 0
+
+    status, content = owner.request(path)
+    assert status == 200
+    book = xlrd.open_workbook(file_contents=content)
+    sheet = book.sheet_by_index(0)
+    row = next(r for r in map(sheet.row_values, range(1, sheet.nrows)) if r[4] == person)
+    assert row[1:4] == ["T1", "ABCPE1234F", "Tax Person"]
+    assert row[8:13] == [120000.0, 7345.0, "Yes", 7345.0, "05/12/2026"]
+    assert any("not approved" in str(v) for v in book.sheet_by_index(1).col_values(0))
+    owner.ok("save_employee", employee={"id": person, "left_on": f"{second}-28"}, month=second)
 
 
 def test_accountant_cannot_export_or_reach_secrets(accountant):

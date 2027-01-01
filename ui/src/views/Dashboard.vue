@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { Badge, Button, FormControl, toast } from 'frappe-ui'
-import { downloadBankList, downloadFiles } from '../api'
+import { downloadBankList, downloadFiles, downloadTds } from '../api'
 import { act, inr, isAdmin, locked, needFixing, people, result, status, store } from '../store'
 
 defineEmits(['go'])
@@ -22,9 +22,10 @@ async function download(get) {
 
 const challanFields = computed(() => [
   ['epf_challan', 'EPF challan (TRRN)'], ['esic_challan', 'ESIC challan number'],
+  ['tds_challan', 'Income tax (TDS) challan'], ['tds_deposited_on', 'Income tax deposited on', 'date'],
   ...(store.state.firm.state ? [['pt_challan', 'Profession Tax challan'], ['lwf_challan', 'Labour Welfare Fund receipt']] : []),
 ])
-const challans = reactive(Object.fromEntries(['epf_challan', 'esic_challan', 'pt_challan', 'lwf_challan'].map((f) => [f, store.state[f]])))
+const challans = reactive(Object.fromEntries(['epf_challan', 'esic_challan', 'pt_challan', 'lwf_challan', 'tds_challan', 'tds_deposited_on'].map((f) => [f, store.state[f]])))
 async function saveChallans() {
   try {
     await act('save_challans', { challans: { ...challans } })
@@ -45,7 +46,7 @@ async function saveChallans() {
     <div class="card">
       <p class="text-sm text-slate-600">Deducted from employees</p>
       <p class="text-2xl font-bold">{{ show('deducted') }}</p>
-      <p class="text-xs text-slate-600">EPF, ESIC, State deductions and advances</p>
+      <p class="text-xs text-slate-600">EPF, ESIC, taxes and advances</p>
     </div>
     <div class="card">
       <p class="text-sm text-slate-600">Employer contributions</p>
@@ -119,9 +120,17 @@ async function saveChallans() {
     <h2 class="mb-2 font-semibold">Challan numbers</h2>
     <p class="mb-3 text-sm text-slate-600">Record these after paying on each government portal.</p>
     <div class="flex flex-wrap items-end gap-3">
-      <FormControl v-for="[key, label] in challanFields" :key="key" v-model="challans[key]" :label="label" />
+      <FormControl v-for="[key, label, type] in challanFields" :key="key" v-model="challans[key]" :label="label" :type="type || 'text'" />
       <Button label="Save numbers" @click="saveChallans" />
     </div>
+  </section>
+  <section v-if="isAdmin && store.state.firm.deduct_tds" class="card mt-4">
+    <h2 class="font-semibold">Quarterly income tax statement (Form 138)</h2>
+    <p class="mb-3 text-sm text-slate-600">
+      {{ store.state.tds_quarter.name }}, to file by {{ day(store.state.tds_quarter.due) }}. This worksheet has the figures to enter
+      in the tax department's own software. It has full PANs, so delete it once you have filed.
+    </p>
+    <Button label="Download worksheet" :disabled="downloading" @click="download(downloadTds)" />
   </section>
   <section v-if="result?.firm_charges.length" class="card mt-4">
     <h2 class="mb-2 font-semibold">Worked out on the firm's totals</h2>

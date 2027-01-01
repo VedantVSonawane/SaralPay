@@ -148,4 +148,7 @@ def test_forms_follow_the_state():
     )
     for s in run.payslips:
         row = wage_row(s)
-        assert row["epf"] + row["esic"] + row["advance"] + row["others"] == s.total_deductions
+        assert (
+            row["epf"] + row["esic"] + row["advance"] + (row["tax"] or 0) + row["others"]
+            == s.total_deductions
+        )

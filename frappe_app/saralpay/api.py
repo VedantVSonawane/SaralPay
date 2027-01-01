@@ -10,6 +10,7 @@ from frappe import _
 from frappe.utils import getdate, nowdate
 
 from saralpay.payroll import (
+    TAX_FIELDS,
     accounts_for,
     apply_attendance,
     approved_run,
@@ -19,18 +20,23 @@ from saralpay.payroll import (
     employees_in,
     esic_leavers,
     firm_payload,
+    get_pan,
+    locked_pay,
     payments,
     period,
     register_record,
     run_payload,
     salary,
+    year_of,
 )
 from saralpay.saralpay.doctype.saralpay_pay_run.saralpay_pay_run import ENTRY_FIELDS
+from saralpay_engine.models import Period
+from saralpay_engine.tds import quarter, statement_due
 
 ROLES = ("SaralPay Admin", "SaralPay Accountant")
 FIRM_FIELDS = ("firm_name", "address", "headcount", "epf_registered", "esic_registered", "epf_rate",
-               "employer_name", "owner_name", "pan_tan", "lin", "state", "pt_registered", "lwf_registered")  # fmt: skip
-CHALLANS = ("epf_challan", "esic_challan", "pt_challan", "lwf_challan")
+               "employer_name", "owner_name", "pan_tan", "lin", "state", "pt_registered", "lwf_registered", "deduct_tds")  # fmt: skip
+CHALLANS = ("epf_challan", "esic_challan", "pt_challan", "lwf_challan", "tds_challan", "tds_deposited_on")
 SECRETS = {"bank_account": "bank_last4", "pan": "pan_last4", "aadhaar": "aadhaar_last4"}
 EMPLOYEE_FIELDS = (
     "employee_name", "designation", "family_name", "date_of_birth", "joined_on", "left_on",
@@ -76,8 +82,10 @@ def _run(month: str, lock: bool = False):
     return run
 
 
-def _person(record) -> dict:
+def _person(record, year: str) -> dict:
+    """Income tax details entered for another tax year are not shown, because they no longer apply."""
     return {
+        **{f: (record.get(f) or 0) if record.tax_year == year else 0 for f in TAX_FIELDS},
         "id": record.name,
         **{last4: record.get(last4) or "" for last4 in SECRETS.values()},
         **{
@@ -110,7 +118,9 @@ def _state(month: str, worked_out: tuple[dict, dict] | None = None) -> dict:
         "month": month,
         "status": run.status,
         "version": str(run.modified or ""),
-        **{f: run.get(f) or "" for f in CHALLANS},
+        **{f: str(run.get(f) or "") for f in CHALLANS},
+        "tax_year": year_of(month),
+        "tds_quarter": _quarter(month),
         "entries": {
             row.employee: {
                 **{f: row.get(f) for f in ENTRY_FIELDS[1:]},
@@ -119,7 +129,10 @@ def _state(month: str, worked_out: tuple[dict, dict] | None = None) -> dict:
             for row in run.entries
         },
         "attendance": attendance,
-        "employees": [_person(p) for p in frappe.get_all("SaralPay Employee", fields=["*"], order_by="name")],
+        "employees": [
+            _person(p, year_of(month))
+            for p in frappe.get_all("SaralPay Employee", fields=["*"], order_by="name")
+        ],
         "in_month": [p.name for p in employees_in(month)],
         "firm": {f: firm.get(f) for f in FIRM_FIELDS},
         "result": result,
@@ -132,6 +145,12 @@ def _state(month: str, worked_out: tuple[dict, dict] | None = None) -> dict:
         },
         "history": history(run.name) if run.name else [],
     }
+
+
+def _quarter(month: str) -> dict:
+    when = Period(**period(month))
+    first, _middle, last = quarter(when)
+    return {"name": f"{first.start:%B} to {last.start:%B %Y}", "due": statement_due(when).isoformat()}
 
 
 def _bank(run, result: dict) -> dict | None:
@@ -194,6 +213,11 @@ def save_employee(employee: dict, month: str) -> dict:
     else:
         doc = frappe.new_doc("SaralPay Employee")
     doc.update({f: employee[f] if employee[f] != "" else None for f in EMPLOYEE_FIELDS if f in employee})
+    if any(f in employee for f in TAX_FIELDS):
+        year = year_of(_month(month))
+        if doc.tax_year != year:
+            doc.update(dict.fromkeys(TAX_FIELDS, 0) | {"tax_year": year})
+        doc.update({f: employee[f] or 0 for f in TAX_FIELDS if f in employee})
     for field in SECRETS:
         if employee.get(field):
             doc.set(field, str(employee[field]).strip())
@@ -267,7 +291,7 @@ def save_challans(month: str, challans: dict) -> dict:
     run = _run(month, lock=True)
     if run.status == "Draft":
         frappe.throw(_("Approve the pay run before recording challan numbers."))
-    run.update({f: str(challans.get(f) or "").strip() for f in CHALLANS})
+    run.update({f: str(challans.get(f) or "").strip() or None for f in CHALLANS})
     run.save()
     return _state(month)
 
@@ -282,7 +306,12 @@ def salary_check(month: str, basic=0, da=0, hra=0, special=0) -> dict:
         "salary": salary(frappe._dict(basic=basic, da=da, hra=hra, special=special)),
     }
     return calculate(
-        {"firm": firm_payload(), "period": period(_month(month)), "employees": [person], "months": {}}
+        {
+            "firm": firm_payload(),
+            "period": period(_month(month)),
+            "employees": [person],
+            "months": {"X": {"tax": {"full_year": True}}},
+        }
     )
 
 
@@ -324,7 +353,6 @@ def files(month: str):
 def bank_file(month: str):
     """Salary transfers for the firm's bank, with full account numbers, so only for admins."""
     from saralpay_engine.bank import bank_xls
-    from saralpay_engine.models import Period
 
     frappe.only_for("SaralPay Admin")
     run = _run(month)
@@ -338,6 +366,49 @@ def bank_file(month: str):
     _log_access("SaralPay bank payment list", month)
     frappe.local.response.filename = f"bank-payments-{month}.xls"
     frappe.local.response.filecontent = bank_xls(listed, Period(**period(month)))
+    frappe.local.response.type = "download"
+
+
+@frappe.whitelist()
+def tds_file(month: str):
+    """Form 138 figures for the quarter, with full PANs, so only for admins."""
+    from saralpay_engine.tds import Deduction, worksheet_xls
+
+    frappe.only_for("SaralPay Admin")
+    rows, notes = [], []
+    for when in quarter(Period(**period(_month(month)))):
+        name = f"{when.start:%Y-%m}"
+        run = frappe.db.get_value("SaralPay Pay Run", name, "*", as_dict=True)
+        if not run or run.status == "Draft":
+            notes.append(f"{when.start:%B %Y} is not approved, so it is not in this worksheet.")
+            continue
+        snapshot = json.loads(run.snapshot)
+        if not snapshot["firm"].get("deduct_tds"):
+            notes.append(f"Income tax was not worked out in SaralPay for {when.start:%B %Y}.")
+        people = locked_pay(json.loads(run.result), snapshot)
+        if run.status != "Paid":
+            notes.append(f"{when.start:%B %Y} is not marked as paid, so its payment dates are blank.")
+        elif getdate(run.paid_on) > when.end:
+            notes.append(f"{when.start:%B %Y} was paid later. Check which quarter it belongs in.")
+        if any(x["tax"] for x in people.values()) and not (run.tds_challan and run.tds_deposited_on):
+            notes.append(f"The challan number or deposit date for {when.start:%B %Y} is not recorded.")
+        pans = {name: get_pan(name) for name in people}
+        if no_pan := [x["name"] for name, x in people.items() if not pans[name]]:
+            notes.append(f"No PAN is recorded for {', '.join(no_pan)} ({when.start:%B %Y}).")
+        rows += [
+            Deduction(
+                when, name, x["name"], x["pay"], x["tax"], pans[name],
+                getdate(run.paid_on) if run.status == "Paid" else None,
+                run.tds_challan or "", run.tds_deposited_on,
+                higher_rate=bool(x["tax"]) and not snapshot["months"][name].get("tax", {}).get("has_pan", True),
+            )
+            for name, x in people.items()
+        ]  # fmt: skip
+    if not rows:
+        frappe.throw(_("No month of this quarter is approved yet."))
+    _log_access("SaralPay Form 138 worksheet", month)
+    frappe.local.response.filename = f"form-138-worksheet-{month}.xls"
+    frappe.local.response.filecontent = worksheet_xls(rows, notes)
     frappe.local.response.type = "download"
 
 

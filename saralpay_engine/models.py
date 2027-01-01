@@ -84,6 +84,32 @@ class Employee:
 
 
 @dataclass(frozen=True)
+class TaxInput:
+    """What the year's income tax estimate needs besides this month's pay. Amounts are for the tax year so far."""
+
+    has_pan: bool = True
+    old_regime: bool = False  # opted out of section 202(1)
+    claims: Decimal = ZERO  # exemptions and deductions the firm has accepted, old regime only
+    earlier_pay: Decimal = ZERO  # taxable pay in this firm's earlier pay runs
+    earlier_tax: Decimal = ZERO
+    earlier_profession_tax: Decimal = ZERO
+    outside_pay: Decimal = ZERO  # from another employer, or this firm before it used SaralPay
+    outside_tax: Decimal = ZERO
+    other_income: Decimal = ZERO  # declared by the employee
+    other_tax: Decimal = ZERO
+    missing_months: int = 0  # worked months of this tax year with no pay recorded anywhere
+    full_year: bool = False  # for trying out a salary: twelve equal months
+
+    def __post_init__(self):
+        for key, value in vars(self).items():
+            if isinstance(value, (bool, int)) and not isinstance(getattr(type(self), key), Decimal):
+                continue
+            object.__setattr__(self, key, dec(value))
+            if getattr(self, key) < 0:
+                raise ValueError(f"{key} cannot be negative")
+
+
+@dataclass(frozen=True)
 class MonthInput:
     """What changes each month for one employee."""
 
@@ -93,6 +119,7 @@ class MonthInput:
     advances: tuple[Advance, ...] = ()
     # ESIC's reason code, needed only when someone covered has no paid days.
     esic_zero_days_reason: int | None = None
+    tax: TaxInput = TaxInput()
 
     def __post_init__(self):
         for key in ("unpaid_days", "overtime_hours"):
@@ -112,6 +139,7 @@ class Firm:
     state: str = ""
     pt_registered: bool = False
     lwf_registered: bool = False
+    deduct_tds: bool = False
     # Overtime basis varies by State and by firm, so it is a setting.
     overtime_days_per_month: int = 26
     overtime_hours_per_day: int = 8

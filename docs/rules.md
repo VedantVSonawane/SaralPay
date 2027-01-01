@@ -51,7 +51,31 @@ Those marked `unverified` still rest partly on secondary sources.
 | Wage slip | Form V | [Maharashtra Wage Rules, 2026][mh], rule 41 |
 
 Profession Tax and the Labour Welfare Fund start in April 2023 and March 2024 in our data. Earlier months are refused.
-TDS, minimum wages, gratuity and bonus eligibility are not calculated or checked.
+Minimum wages, gratuity and bonus eligibility are not calculated or checked.
+
+## Income tax (TDS)
+
+From the [Income-tax Act, 2025][ita], [Finance Act, 2026][fa] and [Income-tax Rules, 2026][itr], for tax year 2026-27.
+
+| Point | What SaralPay does | Basis |
+| --- | --- | --- |
+| Monthly deduction | Estimates the year's tax each month, takes off what is already deducted, and spreads the rest over the months left | s.392(1) and (5) |
+| Default regime | 5% above ₹4 lakh, rising by 5% every ₹4 lakh to 30% above ₹24 lakh; ₹75,000 standard deduction; no tax up to ₹12 lakh, with marginal relief just above | s.19, s.156, s.202 |
+| Old regime, if the employee opts out | 5%, 20% and 30%, with higher free limits from age 60 and 80; ₹50,000 standard deduction; Profession Tax; no tax up to ₹5 lakh | s.19, s.156; Finance Act, First Schedule, Part III |
+| Surcharge and cess | Surcharge from ₹50 lakh, with marginal relief; 4% cess | Finance Act, s.2 |
+| No PAN | At least 20% of the month's pay, if any tax is due | s.397(2) |
+| Due date | 7th of the next month; 30 April for March | Rule 218. Counted from the wage month, so pay made later is due later |
+| Quarterly statement | An Excel worksheet with the columns of Form 138, Annexure I | Rule 219. SaralPay does not make the file to upload |
+| Which months count | Wage months April to March, even if March is paid in April | **Assumption** |
+| Future months | Full current salary until March or the last working day, without overtime or bonus | **Assumption** |
+| Old-regime claims | One yearly total, entered after the firm checks Form 124. SaralPay does not check limits such as HRA | Rule 205 |
+| Income tax and the 50% deduction limit | Income tax is taken in full, and advance recovery gives way | **Unclear** in the Ministry's FAQ |
+| Earlier months not approved | Approval waits if any tax is due. With earlier pay entered in Set up, only last month's draft is noticed | Enter all pay that is not in SaralPay |
+| Residence | Everyone is taken to be resident in India | **Assumption** |
+| Later tax years | Rates of 2026-27, with a warning | |
+
+**Not included:** the value of perquisites, employer PF above ₹7.5 lakh a year, employer NPS, house-property loss, relief for
+arrears, the year-end Annexure II, and Form 130 (the yearly certificate, which must come from the tax portal).
 
 ## Files and registers
 
@@ -74,6 +98,9 @@ TDS, minimum wages, gratuity and bonus eligibility are not calculated or checked
 
 No file has been tried on a real portal. Compare each challan with `contributions-*.txt` before relying on it.
 
+[ita]: https://egazette.gov.in/WriteReadData/2025/265620.pdf
+[fa]: https://egazette.gov.in/WriteReadData/2026/271439.pdf
+[itr]: https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-03/En-Notified-IT-Rules-2026-20-03-2026.pdf
 [epfo]: https://pmvbry-cdn.epfindia.gov.in/wp-content/uploads/2026/09/EPFO_Wage_Ceiling_FAQs.pdf
 [pib]: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2314111
 [faqmar]: https://labour.maharashtra.gov.in/sites/default/files/2026-04/faqs-on-labour-codes-dated-16-03-2026.pdf

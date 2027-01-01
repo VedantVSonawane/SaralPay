@@ -11,6 +11,7 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from .models import EsicLeaver, PayrollRun, Payslip
 from .money import ZERO, inr, nearest_rupee
 from .state import fund_due, fund_share, next_15th
+from .tds import tds_due, tds_note
 
 ECR_SEPARATOR = "#~#"
 
@@ -210,6 +211,9 @@ def dues(run: PayrollRun) -> list[dict]:
         ("ESIC", due_date(run), "", [
             ("ESIC, employees", total("ESIC_EE")),
             ("ESIC, employer", charges.get("ESIC_ER", ZERO)),
+        ]),
+        ("Income tax (TDS)", tds_due(run.period), tds_note(run.period), [
+            ("Income tax deducted, section code 1002", total("TDS")),
         ]),
         ("Profession Tax", due_date(run), "Firms allowed to file once a year pay by 15 March instead.", [
             ("Profession Tax, employees", total("PT")),

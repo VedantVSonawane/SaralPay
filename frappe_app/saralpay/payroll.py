@@ -1,11 +1,12 @@
 """Turn saved records into the payroll engine's input. All arithmetic stays in the engine."""
 
 import json
+from datetime import date
 from decimal import Decimal
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, get_first_day, get_last_day, getdate
+from frappe.utils import add_days, add_months, get_first_day, get_last_day, getdate
 from frappe.utils.password import decrypt, encrypt, get_decrypted_password
 
 from saralpay_engine.attendance import parse_month, summarise
@@ -13,6 +14,7 @@ from saralpay_engine.bank import BankAccount, BankList, bank_list
 from saralpay_engine.filing import ESIC_LEAVING_REASONS
 from saralpay_engine.models import Period
 from saralpay_engine.payload import parse_json, run_from_dict, run_to_dict
+from saralpay_engine.tax import tax_year, tax_year_name
 
 
 def text(value) -> str:
@@ -43,6 +45,7 @@ def firm_payload() -> dict:
         "state": firm.state or "",
         "pt_registered": bool(firm.pt_registered),
         "lwf_registered": bool(firm.lwf_registered),
+        "deduct_tds": bool(firm.deduct_tds),
     }
 
 
@@ -119,7 +122,74 @@ def _employee(person) -> dict:
     }
 
 
-def _month(person, entry) -> dict:
+TAX_FIELDS = ("old_regime", "tax_claims", "outside_salary", "outside_tds", "other_income", "other_tds")
+
+
+def year_of(month: str) -> str:
+    return tax_year_name(Period(**period(month)))
+
+
+def locked_pay(result: dict, snapshot: dict) -> dict[str, dict]:
+    """Each person's taxable pay, income tax and Profession Tax in an approved or paid month."""
+    months, found = snapshot["months"], {}
+    for slip in result["payslips"]:
+        extras = months.get(slip["id"], {}).get("extras", ())
+        claims = sum((Decimal(x["amount"]) for x in extras if x["treatment"] == "outside"), Decimal(0))
+
+        def deducted(code, lines=slip["deductions"]):
+            return sum((Decimal(x["amount"]) for x in lines if x["code"] == code), Decimal(0))
+
+        found[slip["id"]] = {
+            "name": slip["name"],
+            "pay": Decimal(slip["gross"]) - claims,
+            "tax": deducted("TDS"),
+            "profession_tax": deducted("PT"),
+        }
+    return found
+
+
+def tax_history(month: str) -> dict[str, dict[str, dict]]:
+    """Approved and paid months of the same tax year before this one."""
+    first = tax_year(Period(**period(month)))[0]
+    runs = frappe.get_all(
+        "SaralPay Pay Run",
+        filters=[["month", ">=", f"{first:%Y-%m}"], ["month", "<", month], ["status", "!=", "Draft"]],
+        fields=["month", "result", "snapshot"],
+    )
+    return {run.month: locked_pay(json.loads(run.result), json.loads(run.snapshot)) for run in runs}
+
+
+def _tax(person, month: str, earlier: dict | None, last_month_open: bool) -> dict:
+    if earlier is None:
+        return {}
+    mine = [people[person.name] for people in earlier.values() if person.name in people]
+    details = {
+        "has_pan": bool(person.pan_last4),
+        "earlier_pay": str(sum((x["pay"] for x in mine), Decimal(0))),
+        "earlier_tax": str(sum((x["tax"] for x in mine), Decimal(0))),
+        "earlier_profession_tax": str(sum((x["profession_tax"] for x in mine), Decimal(0))),
+    }
+    if person.tax_year == year_of(month):
+        details |= {
+            "old_regime": bool(person.old_regime),
+            "claims": text(person.tax_claims),
+            "outside_pay": text(person.outside_salary),
+            "outside_tax": text(person.outside_tds),
+            "other_income": text(person.other_income),
+            "other_tax": text(person.other_tds),
+        }
+    when = Period(**period(month))
+    start = max(tax_year(when)[0], getdate(person.joined_on) if person.joined_on else date.min)
+    if details.get("outside_pay", "0") == "0":
+        worked = (when.year - start.year) * 12 + when.month - start.month
+        details["missing_months"] = max(0, worked - len(mine))
+    elif last_month_open and start < when.start:
+        # Their pay from elsewhere covers the other months without a pay run
+        details["missing_months"] = 1
+    return details
+
+
+def _month(person, entry, tax: dict) -> dict:
     extras = [
         {"name": "Statutory bonus", "amount": text(entry.get("bonus")), "treatment": "excluded"},
         {"name": "Arrears", "amount": text(entry.get("arrears")), "treatment": "wages"},
@@ -141,17 +211,24 @@ def _month(person, entry) -> dict:
         "extras": [x for x in extras if x["amount"] != "0"],
         "advances": advances,
         "esic_zero_days_reason": int(reason) if reason else None,
+        "tax": tax,
     }
 
 
 def run_payload(pay_run) -> dict:
     people = employees_in(pay_run.month)
     entries = {row.employee: row for row in pay_run.entries}
+    earlier = tax_history(pay_run.month) if frappe.get_cached_doc("SaralPay Settings").deduct_tds else None
+    last_month = str(add_months(getdate(f"{pay_run.month}-01"), -1))[:7]
+    last_month_open = frappe.db.get_value("SaralPay Pay Run", last_month, "status") == "Draft"
     return {
         "firm": firm_payload(),
         "period": period(pay_run.month),
         "employees": [_employee(p) for p in people],
-        "months": {p.name: _month(p, entries.get(p.name) or {}) for p in people},
+        "months": {
+            p.name: _month(p, entries.get(p.name) or {}, _tax(p, pay_run.month, earlier, last_month_open))
+            for p in people
+        },
         "esic_leavers": [_leaver(p) for p in esic_leavers(pay_run.month)],
     }
 
@@ -266,6 +343,10 @@ def attendance_days(pay_run) -> dict[str, list]:
         for row in pay_run.entries
         if row.attendance
     }
+
+
+def get_pan(employee: str) -> str:
+    return get_decrypted_password("SaralPay Employee", employee, "pan", raise_exception=False) or ""
 
 
 def register_record(person) -> dict:

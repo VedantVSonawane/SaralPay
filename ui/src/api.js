@@ -45,6 +45,7 @@ async function download(method, month, name) {
 }
 
 export const downloadFiles = (month) => download('files', month, `saralpay-${month}.zip`)
+export const downloadTds = (month) => download('tds_file', month, `form-138-worksheet-${month}.xls`)
 export const downloadBankList = (month) => download('bank_file', month, `bank-payments-${month}.xls`)
 
 export async function signOut() {

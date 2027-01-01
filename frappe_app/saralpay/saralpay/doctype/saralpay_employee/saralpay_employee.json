@@ -35,6 +35,14 @@
   "has_disability",
   "pt_exempt",
   "lwf_excluded",
+  "tax_section",
+  "tax_year",
+  "old_regime",
+  "tax_claims",
+  "outside_salary",
+  "outside_tds",
+  "other_income",
+  "other_tds",
   "esic_covered_at_period_start",
   "register_section",
   "surname",
@@ -231,6 +239,54 @@
    "default": "0"
   },
   {
+   "fieldname": "tax_section",
+   "fieldtype": "Section Break",
+   "label": "Income tax for one tax year"
+  },
+  {
+   "fieldname": "tax_year",
+   "fieldtype": "Data",
+   "label": "Tax year these details are for",
+   "read_only": 1,
+   "description": "Details for another year are ignored"
+  },
+  {
+   "fieldname": "old_regime",
+   "fieldtype": "Check",
+   "label": "Opted out of the default tax regime",
+   "default": "0"
+  },
+  {
+   "fieldname": "tax_claims",
+   "fieldtype": "Currency",
+   "label": "Accepted exemptions and deductions for the year (old regime)",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "outside_salary",
+   "fieldtype": "Currency",
+   "label": "Taxable pay this tax year not in SaralPay",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "outside_tds",
+   "fieldtype": "Currency",
+   "label": "Income tax deducted from that pay",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "other_income",
+   "fieldtype": "Currency",
+   "label": "Other income declared",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "other_tds",
+   "fieldtype": "Currency",
+   "label": "Tax deducted from other income",
+   "non_negative": 1
+  },
+  {
    "default": "Not recorded",
    "fieldname": "esic_covered_at_period_start",
    "fieldtype": "Select",
@@ -370,7 +426,7 @@
   }
  ],
  "links": [],
- "modified": "2027-01-03 12:00:00",
+ "modified": "2027-01-05 12:00:00",
  "modified_by": "Administrator",
  "module": "SaralPay",
  "name": "SaralPay Employee",

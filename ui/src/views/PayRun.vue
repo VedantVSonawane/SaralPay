@@ -25,6 +25,7 @@ const columns = {
     value: (s) => total([...pick(s, 'PT'), ...pick(s, 'LWF_EE')]),
     lines: (s) => [...pick(s, 'PT'), ...pick(s, 'LWF_EE'), ...s.employer.filter((x) => x.code === 'LWF_ER')],
   },
+  'Income tax': { value: (s) => total(pick(s, 'TDS')), lines: (s) => pick(s, 'TDS') },
   Advance: { value: (s) => total(pick(s, 'ADVANCE')), lines: (s) => pick(s, 'ADVANCE') },
   'Net pay': {
     value: (s) => s.net,
@@ -36,6 +37,7 @@ const none = {
   ESIC: 'No ESIC was deducted. Wages are above the ceiling, there are no wages this month, or the firm is not registered.',
   'PT, LWF':
     'No Profession Tax or Labour Welfare Fund was deducted. Pay is within the tax-free limit, the person is exempt, or the firm is not registered.',
+  'Income tax': 'Income tax was not worked out, because it is turned off in Set up or the month is before April 2026.',
   Advance: 'No advance was recovered this month.',
 }
 
@@ -43,7 +45,7 @@ const explaining = ref(null)
 const open = ref(false)
 function explain(slip, column) {
   const lines = columns[column].lines(slip)
-  const empty = none[column] && Number(columns[column].value(slip)) === 0 && !lines.some((x) => /_E[ER]$/.test(x.code))
+  const empty = none[column] && Number(columns[column].value(slip)) === 0 && !lines.some((x) => /_E[ER]$|^TDS$/.test(x.code))
   explaining.value = { title: `${column}: ${slip.name}`, lines: empty ? [] : lines, empty: none[column] }
   open.value = true
 }
@@ -147,7 +149,7 @@ function move(event, row, column) {
 
   <div v-if="!people.length" class="card">No one to pay in this month. Add employees in Set up.</div>
   <div v-else class="card isolate overflow-auto !p-0" :aria-busy="store.saving">
-    <table class="w-full min-w-[1080px] text-sm">
+    <table class="w-full min-w-[1160px] text-sm">
       <thead class="bg-slate-100">
         <tr>
           <th class="left-0 z-10 w-60 md:sticky bg-slate-100 p-2 text-left">Employee</th>
@@ -217,7 +219,7 @@ function move(event, row, column) {
     </table>
   </div>
   <p class="mt-2 text-sm text-slate-600">
-    Select any amount to see how it was worked out. Unpaid days come from Attendance for anyone marked there. Income tax (TDS) is not included yet.
+    Select any amount to see how it was worked out. Unpaid days come from Attendance for anyone marked there.
   </p>
 
   <Dialog v-model="open" :options="{ title: explaining?.title }">

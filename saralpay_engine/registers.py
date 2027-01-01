@@ -165,7 +165,7 @@ def wage_row(slip: Payslip) -> dict:
     def deducted(code):
         return sum((x.amount for x in slip.deductions if x.code == code), ZERO)
 
-    epf, esic, advance = deducted("EPF_EE"), deducted("ESIC_EE"), deducted("ADVANCE")
+    epf, esic, advance, tax = (deducted(code) for code in ("EPF_EE", "ESIC_EE", "ADVANCE", "TDS"))
     return {
         "rate": rate,
         "earned": earned,
@@ -173,9 +173,10 @@ def wage_row(slip: Payslip) -> dict:
         "epf": epf,
         "esic": esic,
         "advance": advance,
-        "others": slip.total_deductions - epf - esic - advance,
+        "tax": tax if any(x.code == "TDS" for x in slip.deductions) else "",  # blank if not worked out
+        "others": slip.total_deductions - epf - esic - advance - tax,
         "extras": extras,
-        "other_lines": [x for x in slip.deductions if x.code not in ("EPF_EE", "ESIC_EE", "ADVANCE")],
+        "other_lines": [x for x in slip.deductions if x.code not in ("EPF_EE", "ESIC_EE", "ADVANCE", "TDS")],
     }
 
 

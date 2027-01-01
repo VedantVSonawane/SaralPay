@@ -27,7 +27,7 @@ class Rule:
 @cache
 def load_rules() -> dict[str, tuple[Rule, ...]]:
     raw = {}
-    for name in ("india", "maharashtra"):
+    for name in ("india", "income_tax", "maharashtra"):
         raw |= json.loads(files(__package__).joinpath(f"rules/{name}.json").read_text(encoding="utf-8"))
     meta = ("id", "effective_from", "source", "status")
     return {

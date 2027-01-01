@@ -23,6 +23,7 @@ from .models import (
 from .money import ZERO, inr, nearest_rupee, percent, to_paisa
 from .rules import rule_days, rule_on
 from .state import FUND, profession_tax, welfare_fund
+from .tax import check_run, salary_tax, taxable_pay
 from .wages import statutory_wages
 
 
@@ -95,10 +96,16 @@ def calculate_payslip(firm: Firm, employee: Employee, month: MonthInput, period:
     deductions.extend(fund)
     employer.extend(fund_employer)
 
+    taxable = taxable_pay(earned)
+    room = sum((i.amount for i in earned), ZERO) - sum((x.amount for x in deductions), ZERO)
+    paid_tax = sum((x.amount for x in tax), ZERO)
+    income_tax, tax_notes = salary_tax(firm, employee, month.tax, taxable, paid_tax, room, period)
+    deductions.extend(income_tax)
+
     # For paying wages, the law also counts HRA, conveyance and overtime, but not bonus.
     recoveries, limited = _recover_advances(month, max(wages.amount, pay), deductions, period)
     deductions.extend(recoveries)
-    notes = [*notes, *fund_notes, *limited]
+    notes = [*notes, *fund_notes, *tax_notes, *limited]
     warnings = (*_check(firm, employee, monthly, covered, period, start, end), *notes)
     return Payslip(
         employee=employee,
@@ -140,7 +147,8 @@ def calculate_run(
         ),
         *firm_esic_charge(sum((s.esic_wages for s in slips), ZERO), period),
     )
-    return PayrollRun(firm, period, slips, charges, _check_firm(firm, period), tuple(esic_leavers))
+    warnings = (*_check_firm(firm, period), *check_run(firm, employees, period))
+    return PayrollRun(firm, period, slips, charges, warnings, tuple(esic_leavers))
 
 
 def _overtime(firm: Firm, monthly_wages: Decimal, hours: Decimal) -> Line:

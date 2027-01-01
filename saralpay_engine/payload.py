@@ -16,6 +16,7 @@ from .models import (
     PayrollRun,
     PayWarning,
     Period,
+    TaxInput,
 )
 from .money import ZERO
 from .payroll import calculate_run
@@ -33,7 +34,8 @@ def _employee(row: dict) -> Employee:
 
 def _month(row: dict) -> MonthInput:
     advances = tuple(Advance(**a) for a in row.get("advances", ()))
-    return MonthInput(**{**row, "extras": _items(row.get("extras", ())), "advances": advances})
+    tax = TaxInput(**row.get("tax", {}))
+    return MonthInput(**{**row, "extras": _items(row.get("extras", ())), "advances": advances, "tax": tax})
 
 
 def parse_json(text: str | bytes):
