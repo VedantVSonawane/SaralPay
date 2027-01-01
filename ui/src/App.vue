@@ -7,11 +7,12 @@ import Attendance from './views/Attendance.vue'
 import PayRun from './views/PayRun.vue'
 import Salary from './views/Salary.vue'
 import Payslips from './views/Payslips.vue'
+import Settlement from './views/Settlement.vue'
 import Registers from './views/Registers.vue'
 import { signOut } from './api'
 import { load, store, unsaved } from './store'
 
-const views = { Dashboard, 'Set up': Onboarding, Attendance, 'Pay run': PayRun, Payslips, Registers, 'Salary check': Salary }
+const views = { Dashboard, 'Set up': Onboarding, Attendance, 'Pay run': PayRun, Payslips, 'Final settlement': Settlement, Registers, 'Salary check': Salary }
 const page = ref('Dashboard')
 
 const warn = (event) => unsaved.value && event.preventDefault()

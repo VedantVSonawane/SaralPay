@@ -22,6 +22,7 @@ from .models import (
 )
 from .money import ZERO, inr, nearest_rupee, percent, to_paisa
 from .rules import rule_days, rule_on
+from .settlement import settle
 from .state import FUND, profession_tax, welfare_fund
 from .tax import check_run, salary_tax, taxable_pay
 from .wages import statutory_wages
@@ -71,6 +72,10 @@ def calculate_payslip(firm: Firm, employee: Employee, month: MonthInput, period:
         wages = monthly  # a plain full month, the usual case
     else:
         wages = statutory_wages(earned, period.end, employer_pf if in_epf else None)
+    # These are not wages, so they stay out of `earned`, which EPF, ESIC and Profession Tax use
+    final, tax_free, final_notes = settle(firm, employee, month.settlement, monthly.amount, period)
+    settled = bool(final) or any(n.code.startswith(("SETTLEMENT", "GRATUITY")) for n in final_notes)
+    earnings.extend(final)
     deductions: list[Line] = []
     employer: list[Line] = []
     epf_wages = eps_wages = edli_wages = esic_wages = ZERO
@@ -96,16 +101,23 @@ def calculate_payslip(firm: Firm, employee: Employee, month: MonthInput, period:
     deductions.extend(fund)
     employer.extend(fund_employer)
 
-    taxable = taxable_pay(earned)
-    room = sum((i.amount for i in earned), ZERO) - sum((x.amount for x in deductions), ZERO)
+    taxable = taxable_pay(earned) + sum((x.amount for x in final), ZERO) - tax_free
+    leave = sum((x.amount for x in final if x.code == "LEAVE"), ZERO)
+    room = sum((i.amount for i in earned), ZERO) + leave - sum((x.amount for x in deductions), ZERO)
     paid_tax = sum((x.amount for x in tax), ZERO)
     income_tax, tax_notes = salary_tax(firm, employee, month.tax, taxable, paid_tax, room, period)
     deductions.extend(income_tax)
 
     # For paying wages, the law also counts HRA, conveyance and overtime, but not bonus.
-    recoveries, limited = _recover_advances(month, max(wages.amount, pay), deductions, period)
+    recoveries, limited = _recover_advances(month, max(wages.amount, pay), deductions, period, settled)
     deductions.extend(recoveries)
-    notes = [*notes, *fund_notes, *tax_notes, *limited]
+    net = sum((x.amount for x in earnings), ZERO) - sum((x.amount for x in deductions), ZERO)
+    if settled and month.settlement.paid_amount > net:
+        message = (
+            f"{inr(month.settlement.paid_amount)} was already paid, which is more than the {inr(net)} due."
+        )
+        final_notes.append(PayWarning("SETTLEMENT_OVERPAID", message))
+    notes = [*notes, *fund_notes, *tax_notes, *limited, *final_notes]
     warnings = (*_check(firm, employee, monthly, covered, period, start, end), *notes)
     return Payslip(
         employee=employee,
@@ -121,6 +133,8 @@ def calculate_payslip(firm: Firm, employee: Employee, month: MonthInput, period:
         esic_wages=esic_wages,
         esic_covered=covered,
         warnings=warnings,
+        settled=settled,
+        tax_free=tax_free,
     )
 
 
@@ -167,14 +181,14 @@ def _overtime(firm: Firm, monthly_wages: Decimal, hours: Decimal) -> Line:
 
 
 def _recover_advances(
-    month: MonthInput, wages: Decimal, statutory: list[Line], period: Period
+    month: MonthInput, wages: Decimal, statutory: list[Line], period: Period, leaving: bool = False
 ) -> tuple[list[Line], list[PayWarning]]:
     rule = rule_on("wages", period.end)
     limit = rule.amount("deduction_limit")
     room = max(ZERO, to_paisa(wages * limit) - sum((line.amount for line in statutory), ZERO))
     lines, warnings = [], []
     for advance in month.advances:
-        due = min(advance.instalment, advance.outstanding)
+        due = advance.outstanding if leaving else min(advance.instalment, advance.outstanding)
         taken = min(due, room)
         room -= taken
         if taken:
@@ -184,7 +198,8 @@ def _recover_advances(
                     "ADVANCE",
                     advance.name,
                     taken,
-                    f"Instalment towards {inr(advance.outstanding)}. {inr(left)} is left to recover.",
+                    f"{'Last recovery' if leaving else 'Instalment'} towards {inr(advance.outstanding)}."
+                    f" {inr(left)} is left to recover.",
                     advance.outstanding,
                     rule_ids=(rule.id,),
                 )
@@ -194,7 +209,8 @@ def _recover_advances(
                 PayWarning(
                     "ADVANCE_LIMITED",
                     f"{advance.name}: recovered {inr(taken)} of {inr(due)}, because total deductions"
-                    f" cannot exceed {percent(limit)} of wages. Carry the rest forward.",
+                    f" cannot exceed {percent(limit)} of wages."
+                    f" {'Agree with them how to repay the rest.' if leaving else 'Carry the rest forward.'}",
                 )
             )
     return lines, warnings

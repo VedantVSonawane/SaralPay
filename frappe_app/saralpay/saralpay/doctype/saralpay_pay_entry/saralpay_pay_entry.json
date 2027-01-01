@@ -12,7 +12,11 @@
   "arrears",
   "reimbursement",
   "esic_zero_days_reason",
-  "attendance"
+  "attendance",
+  "leaving_reason",
+  "leave_days",
+  "settled_amount",
+  "settled_on"
  ],
  "fields": [
   {
@@ -69,11 +73,34 @@
    "fieldtype": "Small Text",
    "label": "Attendance",
    "description": "One mark for each day of the month, as JSON"
+  },
+  {
+   "fieldname": "leaving_reason",
+   "fieldtype": "Select",
+   "label": "Final settlement: reason for leaving",
+   "options": "\nResigned\nRetired\nDismissed\nRetrenched\nLeft a fixed-term contract\nDisabled\nDied"
+  },
+  {
+   "fieldname": "leave_days",
+   "fieldtype": "Float",
+   "label": "Final settlement: unused leave days",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "settled_amount",
+   "fieldtype": "Currency",
+   "label": "Final settlement: already paid",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "settled_on",
+   "fieldtype": "Date",
+   "label": "Final settlement: paid on"
   }
  ],
  "istable": 1,
  "links": [],
- "modified": "2027-01-02 12:00:00",
+ "modified": "2027-01-06 12:00:00",
  "modified_by": "Administrator",
  "module": "SaralPay",
  "name": "SaralPay Pay Entry",

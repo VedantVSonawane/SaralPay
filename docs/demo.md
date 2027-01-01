@@ -25,12 +25,18 @@ About 7 minutes, with made-up people. The amounts below are what the demo shows 
 | 5:20 | Open **Dashboard**. Download the ZIP, then the bank list | "The EPF and ESIC files, the payment list, and what is due to the government by which date" |
 | 6:00 | Open **Salary check**. Enter basic 15000, HRA 15000, and clear the special allowance | "Half the salary is HRA, so the 50% rule adds ₹957.50 to wages. EPF is ₹1,915, not ₹1,800" |
 
+## If there is time: someone leaves
+
+On **Set up**, edit Ravi: joined 1 January 2020, last working day 31 December 2026. Open **Final settlement** for December 2026,
+choose **Resigned** and enter 10 days of leave. Gratuity is ₹1,21,154: seven years × 15/26 × ₹30,000. Afterwards, clear both
+dates in Set up, or Ravi will be missing from January.
+
 ## Be honest about
 
 - We checked the rules against official sources where we could. No accountant has checked them.
 - The EPF and ESIC files have not been tried on the portals.
 - SaralPay works out TDS, but the quarterly statement and Form 130 are made on the tax portal.
-- Final settlement and other States are not built. SaralPay does not move money.
+- Final settlement leaves out notice pay and retrenchment compensation. Other States are not built. SaralPay does not move money.
 - It runs on this computer only. Hosting it needs HTTPS. See [security.md](security.md).
 
 ## Likely questions
@@ -39,7 +45,7 @@ About 7 minutes, with made-up people. The amounts below are what the demo shows 
 
 **What if the law changes?** Rates are dated records in `saralpay_engine/rules/`. Old months keep their old rules.
 
-**How do you know it is right?** Each rule names its source, and 145 automatic tests include EPFO's own worked example.
+**How do you know it is right?** Each rule names its source, and 171 automatic tests include EPFO's own worked example.
 
 **Is employee data safe?** Aadhaar, PAN and bank numbers are encrypted, full numbers are for the owner only, and each
 download of them is recorded. See [security.md](security.md) for what is left to do.

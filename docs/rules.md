@@ -2,7 +2,8 @@
 
 Checked on 1 January 2027 by reading the sources below. **No accountant or lawyer has checked them**, so ask one
 before paying real people. Rules marked `checked` in `saralpay_engine/rules/` were compared with official text.
-Those marked `unverified` still rest partly on secondary sources.
+Those marked `unverified` still rest partly on secondary sources or on our assumptions. Everything still open is listed as
+a question in the [accountant's checklist](accountant-checklist.md).
 
 ## What the check changed
 
@@ -51,7 +52,7 @@ Those marked `unverified` still rest partly on secondary sources.
 | Wage slip | Form V | [Maharashtra Wage Rules, 2026][mh], rule 41 |
 
 Profession Tax and the Labour Welfare Fund start in April 2023 and March 2024 in our data. Earlier months are refused.
-Minimum wages, gratuity and bonus eligibility are not calculated or checked.
+Minimum wages and bonus eligibility are not calculated or checked.
 
 ## Income tax (TDS)
 
@@ -77,6 +78,26 @@ From the [Income-tax Act, 2025][ita], [Finance Act, 2026][fa] and [Income-tax Ru
 **Not included:** the value of perquisites, employer PF above ₹7.5 lakh a year, employer NPS, house-property loss, relief for
 arrears, the year-end Annexure II, and Form 130 (the yearly certificate, which must come from the tax portal).
 
+## Final settlement
+
+For anyone whose last working day is in the month. It is part of that month's pay run.
+
+| Point | What SaralPay does | Basis |
+| --- | --- | --- |
+| Gratuity, who gets it | Five completed years. One year on a fixed-term contract. No minimum after death or disablement. Firms with 10 or more people | [Code on Social Security][ss], s.53 and First Schedule; [Ministry FAQ][faqoct], Q71 to 76 |
+| Gratuity, how much | Last monthly statutory wages × 15/26 for each year, up to ₹20 lakh. More than six months counts as a year. To the day for a fixed-term contract or after death | s.53(2) and (3); FAQ Q102, Q106, Q129. Counting to the day is our reading of "pro rata" |
+| Unbroken service | Assumed from joining to the last working day | s.54 has exceptions |
+| 4 years and 240 days | Left out, with a warning | **Unclear**; courts have differed |
+| Unused leave | Days entered by the firm × monthly statutory wages ÷ 26 | [OSH Code][osh], s.32(1)(vi); [Maharashtra Shops Act][shops], s.18. The rate is an **assumption** |
+| EPF, ESIC and the 50% test | Leave and gratuity are left out | FAQ Q7, Q8 and Q23 |
+| Profession Tax | Leave and gratuity are left out | **Assumption** |
+| Income tax | Gratuity is free of tax up to ₹20 lakh. Leave is free up to the least of four limits | [Income-tax Act][ita], s.19(1), serial numbers 5 and 14. The ₹25 lakh limit is from the old Act and is an **assumption** |
+| Advances | All that is left is recovered, but only up to half of the last month's wages | Code on Wages, s.18 |
+| When to pay | Wages and leave within two working days; gratuity within 30 days. After retirement or death, wages by the 7th and leave within two months | Code on Wages, s.17; OSH Code, s.32; Code on Social Security, s.56 |
+
+**Not included:** notice pay, retrenchment compensation, the year's statutory bonus, interest on late gratuity, and the notice of
+gratuity the employer must send.
+
 ## Files and registers
 
 | Point | What SaralPay does | Confidence |
@@ -98,6 +119,9 @@ arrears, the year-end Annexure II, and Form 130 (the yearly certificate, which m
 
 No file has been tried on a real portal. Compare each challan with `contributions-*.txt` before relying on it.
 
+[ss]: https://egazette.gov.in/WriteReadData/2020/222111.pdf
+[osh]: https://egazette.gov.in/WriteReadData/2020/222112.pdf
+[shops]: https://cdnbbsr.s3waas.gov.in/s36a4cbdaedcbda0fa8ddc7ea32073c475/uploads/2025/02/202502111130271647.pdf
 [ita]: https://egazette.gov.in/WriteReadData/2025/265620.pdf
 [fa]: https://egazette.gov.in/WriteReadData/2026/271439.pdf
 [itr]: https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-03/En-Notified-IT-Rules-2026-20-03-2026.pdf

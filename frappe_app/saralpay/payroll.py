@@ -46,6 +46,7 @@ def firm_payload() -> dict:
         "pt_registered": bool(firm.pt_registered),
         "lwf_registered": bool(firm.lwf_registered),
         "deduct_tds": bool(firm.deduct_tds),
+        "gratuity_applies": bool(firm.gratuity_applies),
     }
 
 
@@ -141,7 +142,8 @@ def locked_pay(result: dict, snapshot: dict) -> dict[str, dict]:
 
         found[slip["id"]] = {
             "name": slip["name"],
-            "pay": Decimal(slip["gross"]) - claims,
+            "pay": Decimal(slip["gross"]) - claims - Decimal(slip.get("settlement", {}).get("tax_free", 0)),
+            "paid_on": slip.get("settlement", {}).get("paid_on"),
             "tax": deducted("TDS"),
             "profession_tax": deducted("PT"),
         }
@@ -189,7 +191,7 @@ def _tax(person, month: str, earlier: dict | None, last_month_open: bool) -> dic
     return details
 
 
-def _month(person, entry, tax: dict) -> dict:
+def _month(person, entry, tax: dict, month: str) -> dict:
     extras = [
         {"name": "Statutory bonus", "amount": text(entry.get("bonus")), "treatment": "excluded"},
         {"name": "Arrears", "amount": text(entry.get("arrears")), "treatment": "wages"},
@@ -205,6 +207,14 @@ def _month(person, entry, tax: dict) -> dict:
             }
         ]
     reason = entry.get("esic_zero_days_reason")
+    settlement = None
+    if person.left_on and str(person.left_on).startswith(month):
+        settlement = {
+            "reason": entry.get("leaving_reason") or "",
+            "leave_days": text(entry.get("leave_days")),
+            "paid_amount": text(entry.get("settled_amount")),
+            "paid_on": str(getdate(entry.get("settled_on"))) if entry.get("settled_on") else None,
+        }
     return {
         "unpaid_days": text(entry.get("unpaid_days")),
         "overtime_hours": text(entry.get("overtime_hours")),
@@ -212,6 +222,7 @@ def _month(person, entry, tax: dict) -> dict:
         "advances": advances,
         "esic_zero_days_reason": int(reason) if reason else None,
         "tax": tax,
+        "settlement": settlement,
     }
 
 
@@ -226,7 +237,9 @@ def run_payload(pay_run) -> dict:
         "period": period(pay_run.month),
         "employees": [_employee(p) for p in people],
         "months": {
-            p.name: _month(p, entries.get(p.name) or {}, _tax(p, pay_run.month, earlier, last_month_open))
+            p.name: _month(
+                p, entries.get(p.name) or {}, _tax(p, pay_run.month, earlier, last_month_open), pay_run.month
+            )
             for p in people
         },
         "esic_leavers": [_leaver(p) for p in esic_leavers(pay_run.month)],
@@ -289,7 +302,11 @@ def payments(pay_run, result: dict, accounts: dict | None = None) -> BankList | 
     """Uses the bank details locked at approval. None if they were not recorded then."""
     accounts = accounts or accounts_for(pay_run, result)
     return accounts and bank_list(
-        [(s["id"], s["name"], Decimal(s["net"])) for s in result["payslips"]],
+        # A final settlement may already be paid, in full or in part
+        [
+            (s["id"], s["name"], Decimal(s["settlement"]["to_pay"] if "settlement" in s else s["net"]))
+            for s in result["payslips"]
+        ],
         {name: BankAccount(**account) for name, account in accounts.items()},
     )
 

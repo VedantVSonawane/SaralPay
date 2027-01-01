@@ -110,6 +110,22 @@ class TaxInput:
 
 
 @dataclass(frozen=True)
+class Settlement:
+    """What the last month's pay needs when someone leaves. Used only in the month of their last working day."""
+
+    reason: str = ""  # one of settlement.REASONS
+    leave_days: Decimal = ZERO  # earned leave not taken
+    paid_amount: Decimal = ZERO  # already paid, because final wages cannot wait for the month end
+    paid_on: date | None = None
+
+    def __post_init__(self):
+        for key in ("leave_days", "paid_amount"):
+            object.__setattr__(self, key, dec(getattr(self, key)))
+            if getattr(self, key) < 0:
+                raise ValueError(f"{key} cannot be negative")
+
+
+@dataclass(frozen=True)
 class MonthInput:
     """What changes each month for one employee."""
 
@@ -120,6 +136,7 @@ class MonthInput:
     # ESIC's reason code, needed only when someone covered has no paid days.
     esic_zero_days_reason: int | None = None
     tax: TaxInput = TaxInput()
+    settlement: Settlement | None = None
 
     def __post_init__(self):
         for key in ("unpaid_days", "overtime_hours"):
@@ -140,6 +157,7 @@ class Firm:
     pt_registered: bool = False
     lwf_registered: bool = False
     deduct_tds: bool = False
+    gratuity_applies: bool = False  # 10 or more people on any day of the past year
     # Overtime basis varies by State and by firm, so it is a setting.
     overtime_days_per_month: int = 26
     overtime_hours_per_day: int = 8
@@ -207,6 +225,8 @@ class Payslip:
     esic_wages: Decimal
     esic_covered: bool
     warnings: tuple[PayWarning, ...]
+    settled: bool = False  # includes a final settlement
+    tax_free: Decimal = ZERO  # the part of a final settlement that is not taxed
 
     @property
     def gross(self) -> Decimal:

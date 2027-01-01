@@ -7,6 +7,7 @@ from pathlib import Path
 from .filing import FilingError, ecr_text, esic_xls, summary_text
 from .models import PayrollRun
 from .payslip import payslip_html
+from .settlement import settlement_html
 
 
 def build_files(run: PayrollRun, issued_on: date) -> tuple[dict[str, bytes], list[str]]:
@@ -20,6 +21,10 @@ def build_files(run: PayrollRun, issued_on: date) -> tuple[dict[str, bytes], lis
         if path in files:
             raise ValueError(f"Employee IDs differ only by capital letters: {slip.employee.id}")
         files[path] = payslip_html(run, slip, issued_on).encode()
+        if slip.settled:
+            files[path.replace("payslips/", "settlements/")] = settlement_html(
+                run, slip, issued_on, False
+            ).encode()
 
     blocked = []
     for registered, path, build in (

@@ -159,7 +159,7 @@ def wage_row(slip: Payslip) -> dict:
     for item, line in zip(slip.employee.salary, salary, strict=True):
         rate[item.head] += item.amount
         earned[item.head] += line.amount
-    extras = [x for x in slip.earnings if x.code == "EXTRA"]
+    extras = [x for x in slip.earnings if x.code in ("EXTRA", "LEAVE", "GRATUITY")]
     earned[Head.ALLOWANCE] += sum((x.amount for x in extras), ZERO)
 
     def deducted(code):

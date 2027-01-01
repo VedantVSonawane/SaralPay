@@ -35,7 +35,7 @@ from saralpay_engine.tds import quarter, statement_due
 
 ROLES = ("SaralPay Admin", "SaralPay Accountant")
 FIRM_FIELDS = ("firm_name", "address", "headcount", "epf_registered", "esic_registered", "epf_rate",
-               "employer_name", "owner_name", "pan_tan", "lin", "state", "pt_registered", "lwf_registered", "deduct_tds")  # fmt: skip
+               "employer_name", "owner_name", "pan_tan", "lin", "state", "pt_registered", "lwf_registered", "deduct_tds", "gratuity_applies")  # fmt: skip
 CHALLANS = ("epf_challan", "esic_challan", "pt_challan", "lwf_challan", "tds_challan", "tds_deposited_on")
 SECRETS = {"bank_account": "bank_last4", "pan": "pan_last4", "aadhaar": "aadhaar_last4"}
 EMPLOYEE_FIELDS = (
@@ -330,6 +330,21 @@ def payslip(month: str, employee: str) -> str:
 
 
 @frappe.whitelist()
+def settlement(month: str, employee: str) -> str:
+    """Final settlement statement. A draft can be printed, because wages are due within two working days."""
+    from saralpay_engine.settlement import settlement_html
+
+    _check()
+    pay_run = _run(month)
+    draft = pay_run.status == "Draft"
+    run = approved_run(pay_run)
+    for slip in run.payslips:
+        if slip.employee.id == employee and slip.settled:
+            return settlement_html(run, slip, getdate(pay_run.approved_on or nowdate()), draft)
+    frappe.throw(_("That person does not leave in this month."))
+
+
+@frappe.whitelist()
 def files(month: str):
     """Download payslips and filing files for an approved pay run as one ZIP."""
     from saralpay_engine.output import build_files
@@ -398,7 +413,8 @@ def tds_file(month: str):
         rows += [
             Deduction(
                 when, name, x["name"], x["pay"], x["tax"], pans[name],
-                getdate(run.paid_on) if run.status == "Paid" else None,
+                # Someone who left may have been paid before the others
+                getdate(x["paid_on"] or run.paid_on) if run.status == "Paid" else None,
                 run.tds_challan or "", run.tds_deposited_on,
                 higher_rate=bool(x["tax"]) and not snapshot["months"][name].get("tax", {}).get("has_pan", True),
             )

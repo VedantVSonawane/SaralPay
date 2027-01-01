@@ -59,5 +59,29 @@
       "min_headcount": 10,
       "daily_wage_divisor": 26
     }
+  ],
+  "gratuity": [
+    {
+      "id": "gratuity-2025-11-21",
+      "effective_from": "2025-11-21",
+      "status": "checked",
+      "source": "Code on Social Security, 2020, s.53, s.54 and s.56; Labour Ministry FAQ of 25 October 2026, questions 70 to 76, 102, 106, 108 and 129",
+      "min_headcount": 10,
+      "min_years": 5,
+      "fixed_term_years": 1,
+      "days_per_year": "15",
+      "days_per_month": "26",
+      "ceiling": "2000000"
+    }
+  ],
+  "leave": [
+    {
+      "id": "leave-2025-11-21",
+      "effective_from": "2025-11-21",
+      "status": "unverified",
+      "source": "Occupational Safety, Health and Working Conditions Code, 2020, s.32(1)(vi); Maharashtra Shops and Establishments Act, 2017, s.18. The daily rate is our assumption",
+      "days_per_month": "26",
+      "tax_free_ceiling": "2500000"
+    }
   ]
 }

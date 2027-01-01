@@ -11,8 +11,9 @@ From the SRS week plan and the pitch deck roadmap.
 | 4a | Daily attendance; employee, wage and attendance registers (FR2, FR8) | Built |
 | 4b | Maharashtra: Profession Tax, Labour Welfare Fund, registers and wage slip; [rule check](rules.md); [security check](security.md); [demo](demo.md) | Built |
 | 5 | Income tax on salary: monthly TDS, both regimes, due dates, Form 138 worksheet (part of FR17) | Built; the statement and Form 130 are made on the tax portal |
-| Next | An accountant's check of the rules; trying the files on the portals; HTTPS hosting | Needs your team |
-| Later | Final settlement (rest of FR17); annual returns; employee import; more States; languages; employee self-service | Not started |
+| 6 | Final settlement: unused leave, gratuity, due dates, early payment and a printable statement (rest of FR17) | Built; no notice pay or retrenchment compensation |
+| Next | An accountant's check, using the [checklist](accountant-checklist.md); trying the files on the portals; HTTPS hosting | Needs your team |
+| Later | Annual returns; employee import; more States; languages; employee self-service | Not started |
 
 ## Left out of the connected screens
 
@@ -39,6 +40,8 @@ contractors, CTC split and claiming a reimbursement with a receipt.
 - Income tax details (regime, claims, earlier pay) belong to one tax year and are ignored in the next.
 - A month with income tax due cannot be approved while earlier months of the tax year are missing, because the tax would
   be wrong.
+- A final settlement is part of the last month's pay run, so it is taxed, locked and filed once. What was already paid is
+  entered, and the bank list has only the rest.
 - Registers never show invented data. What SaralPay does not record is left blank to fill in by hand.
 - Aadhaar and PAN are optional and encrypted. Only an admin can open the employee register, which shows them in full.
 - The engine is separate from Frappe, so it can be tested quickly and a failed run saves nothing.

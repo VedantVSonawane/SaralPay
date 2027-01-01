@@ -38,7 +38,7 @@ def load():
         firm = frappe.get_doc("SaralPay Settings")
         firm.update({"firm_name": "Sample Traders (made-up data)", "address": "1 Example Road, Sample City", "headcount": 22,
                      "epf_registered": 1, "esic_registered": 1, "epf_rate": "12",
-                     "state": "Maharashtra", "pt_registered": 1, "lwf_registered": 1, "deduct_tds": 1})  # fmt: skip
+                     "state": "Maharashtra", "pt_registered": 1, "lwf_registered": 1, "deduct_tds": 1, "gratuity_applies": 1})  # fmt: skip
         firm.save()
         for person in PEOPLE:
             frappe.get_doc({"doctype": "SaralPay Employee", **person}).insert()

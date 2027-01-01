@@ -19,10 +19,12 @@ export const store = reactive({
   register: 'attendance', // kept when the month changes
 })
 
-const entryFields = ['unpaid_days', 'overtime_hours', 'bonus', 'arrears', 'reimbursement', 'esic_zero_days_reason', 'attendance']
+const entryFields = ['unpaid_days', 'overtime_hours', 'bonus', 'arrears', 'reimbursement', 'esic_zero_days_reason', 'attendance',
+  'leaving_reason', 'leave_days', 'settled_amount', 'settled_on']
+const textFields = ['esic_zero_days_reason', 'leaving_reason', 'settled_on']
 const cleanField = (field, value) => {
   if (field === 'attendance') return value?.some((mark) => mark.trim()) ? value.map((mark) => mark.trim()) : []
-  return field === 'esic_zero_days_reason' ? value || '' : Number(value) || 0
+  return textFields.includes(field) ? value || '' : Number(value) || 0
 }
 const same = (field, a, b) => JSON.stringify(cleanField(field, a)) === JSON.stringify(cleanField(field, b))
 export const daysInMonth = computed(() => new Date(store.month.slice(0, 4), store.month.slice(5), 0).getDate())
@@ -35,6 +37,7 @@ export const people = computed(() => {
   const inMonth = new Set(store.state?.in_month)
   return store.state?.employees.filter((p) => inMonth.has(p.id)) ?? []
 })
+export const leaving = computed(() => people.value.filter((p) => p.left_on?.startsWith(store.month)))
 export const slipOf = (id) => result.value?.payslips.find((s) => s.id === id)
 export const needFixing = computed(
   () => result.value?.payslips.filter((s) => s.warnings.some((w) => w.blocking)).length ?? 0,

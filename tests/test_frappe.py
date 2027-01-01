@@ -171,9 +171,9 @@ def test_bank_account_is_never_sent_back(accountant, month):
 def test_accountant_cannot_do_admin_work(accountant, month):
     person = add_person(accountant, month)
     prepare(accountant, month)
-    version = accountant.ok("save_entries", month=month, entries={person: {"bonus": 1}}, version="")[
-        "version"
-    ]
+    version = accountant.ok(
+        "save_entries", month=month, entries={person: {"bonus": 1, "leaving_reason": "Resigned"}}, version=""
+    )["version"]
     accountant.refused("change_status", month=month, action="approve", version=version)
     accountant.refused("save_firm", firm={"firm_name": "X"}, month=month)
     accountant.refused("remove_employee", employee=person, month=month)
@@ -185,7 +185,12 @@ def test_accountant_cannot_do_admin_work(accountant, month):
 
 def test_approve_lock_pay_and_history(owner, accountant, month):
     person = add_person(owner, month)
-    state = owner.ok("save_entries", month=month, entries={person: {"bonus": 500}}, version="")
+    state = owner.ok(
+        "save_entries",
+        month=month,
+        entries={person: {"bonus": 500, "leaving_reason": "Resigned"}},
+        version="",
+    )
     if any(w["blocking"] for s in state["result"]["payslips"] for w in s["warnings"]):
         owner.refused(
             "change_status", "Fix the marked", month=month, action="approve", version=state["version"]
@@ -217,7 +222,7 @@ def test_approve_lock_pay_and_history(owner, accountant, month):
     state = owner.ok("change_status", month=month, action="mark_paid", version=after["version"])
     assert state["status"] == "Paid"
     left = next(p for p in state["employees"] if p["id"] == person)["advance_outstanding"]
-    assert left == 500  # 1500 less the 1000 recovered
+    assert left == 0  # all of it, because this was their last month
     owner.refused("change_status", month=month, action="mark_paid", version=state["version"])
     owner.refused("change_status", month=month, action="return_to_draft", version=state["version"])
     owner.refused("remove_employee", "approved pay run", employee=person, month=month)
@@ -237,11 +242,18 @@ def test_approve_lock_pay_and_history(owner, accountant, month):
 def test_reopen_returns_to_an_editable_draft(owner, month):
     person = add_person(owner, month)
     prepare(owner, month)
-    state = owner.ok("save_entries", month=month, entries={person: {"bonus": 1}}, version="")
+    state = owner.ok(
+        "save_entries", month=month, entries={person: {"bonus": 1, "leaving_reason": "Resigned"}}, version=""
+    )
     state = owner.ok("change_status", month=month, action="approve", version=state["version"])
     state = owner.ok("change_status", month=month, action="return_to_draft", version=state["version"])
     assert state["status"] == "Draft"
-    state = owner.ok("save_entries", month=month, entries={person: {"bonus": 2}}, version=state["version"])
+    state = owner.ok(
+        "save_entries",
+        month=month,
+        entries={person: {"bonus": 2, "leaving_reason": "Resigned"}},
+        version=state["version"],
+    )
     assert state["entries"][person]["bonus"] == 2
 
 
@@ -250,10 +262,11 @@ def test_bank_list_is_admin_only_and_locked_at_approval(owner, accountant, month
     person = add_person(
         owner, month, employee_name="Bank Person", bank_account="0099 8888 7777", ifsc="test0000009"
     )
-    add_person(owner, month, employee_name="Cash Person")
+    cash = add_person(owner, month, employee_name="Cash Person")
     prepare(owner, month)
     path = f"/api/method/saralpay.api.bank_file?month={month}"
-    state = owner.ok("save_entries", month=month, entries={person: {"bonus": 1}}, version="")
+    left = {"leaving_reason": "Resigned"}
+    state = owner.ok("save_entries", month=month, entries={person: left, cash: left}, version="")
     assert ("Cash Person", "No bank account number") in [
         (u["name"], u["reason"]) for u in state["bank"]["unlisted"]
     ]
@@ -313,7 +326,7 @@ def test_attendance_sets_unpaid_days_and_locks(owner, accountant, month):
     person = add_person(owner, month, employee_name="Daily Person")
     prepare(owner, month)
     marks = ["9:00-18:00", "a", "hd", "WO"]
-    entry = {"attendance": marks, "unpaid_days": 9}
+    entry = {"attendance": marks, "unpaid_days": 9, "leaving_reason": "Resigned"}
     state = accountant.ok("save_entries", month=month, entries={person: entry}, version="")
     saved = state["entries"][person]
     assert saved["attendance"][:5] == ["09:00-18:00", "A", "HD", "WO", ""]
@@ -450,6 +463,54 @@ def test_income_tax_carries_over_and_fills_the_quarterly_worksheet(owner, accoun
     assert row[8:13] == [120000.0, 7345.0, "Yes", 7345.0, "05/12/2026"]
     assert any("not approved" in str(v) for v in book.sheet_by_index(1).col_values(0))
     owner.ok("save_employee", employee={"id": person, "left_on": f"{second}-28"}, month=second)
+
+
+def test_final_settlement(owner, accountant, month):
+    xlrd = pytest.importorskip("xlrd")
+    year, number = month.split("-")
+    person = add_person(
+        accountant, month, employee_name="Going Person", joined_on=f"{int(year) - 7}-{number}-01", basic=26000,
+        bank_account="121212121212", ifsc="TEST0000001",
+    )  # fmt: skip
+    prepare(accountant, month)
+    state = accountant.ok("get_state", month=month)
+
+    def slip():
+        return next(s for s in state["result"]["payslips"] if s["id"] == person)
+
+    assert "SETTLEMENT_REASON" in {w["code"] for w in slip()["warnings"] if w["blocking"]}
+    owner.refused("change_status", "Fix the marked", month=month, action="approve", version=state["version"])
+
+    entry = {"leaving_reason": "Resigned", "leave_days": 10}
+    state = accountant.ok("save_entries", month=month, entries={person: entry}, version=state["version"])
+    lines = {x["code"]: float(x["amount"]) for x in slip()["earnings"]}
+    assert (lines["LEAVE"], lines["GRATUITY"]) == (10000, 105000)  # 1,000 a day; 15 days for 7 years
+    draft = accountant.ok("settlement", month=month, employee=person)
+    assert "Draft" in draft and "1,05,000" in draft
+
+    # Paid early in part: the bank list has the rest
+    entry |= {"settled_amount": 20000, "settled_on": f"{month}-28"}
+    state = accountant.ok("save_entries", month=month, entries={person: entry}, version=state["version"])
+    assert state["entries"][person]["settled_on"] == f"{month}-28"
+    state = owner.ok("change_status", month=month, action="approve", version=state["version"])
+    rest = round(float(slip()["net"]) - 20000, 2)
+    content = owner.request(f"/api/method/saralpay.api.bank_file?month={month}")[1]
+    sheet = xlrd.open_workbook(file_contents=content).sheet_by_index(0)
+    assert ["Going Person", rest] in [[r[1], r[4]] for r in map(sheet.row_values, range(1, sheet.nrows))]
+    names = zipfile.ZipFile(
+        io.BytesIO(owner.request(f"/api/method/saralpay.api.files?month={month}")[1])
+    ).namelist()
+    assert f"settlements/{month}-{person}.html" in names
+    assert "Draft" not in accountant.ok("settlement", month=month, employee=person)
+
+    run = f"/api/resource/SaralPay%20Pay%20Run/{month}"
+    rows = json.loads(owner.request(run)[1])["data"]["entries"]
+    assert owner.request(run, {"entries": [{**x, "leave_days": 99} for x in rows]}, "PUT")[0] >= 400
+    others = [s["id"] for s in state["result"]["payslips"] if "settlement" not in s]
+    accountant.refused("settlement", "does not leave", month=month, employee=others[0])
+    assert Person().call("settlement", month=month, employee=person)[0] == 403
+    owner.ok("change_status", month=month, action="return_to_draft", version=state["version"])
+    owner.ok("save_employee", employee={"id": person, "joined_on": f"{month}-01"}, month=month)
 
 
 def test_accountant_cannot_export_or_reach_secrets(accountant):

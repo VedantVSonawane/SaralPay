@@ -12,6 +12,7 @@ const firm = reactive({
   lwf_registered: Boolean(store.state.firm.lwf_registered),
   state: store.state.firm.state || '',
   deduct_tds: Boolean(store.state.firm.deduct_tds),
+  gratuity_applies: Boolean(store.state.firm.gratuity_applies),
 })
 const firmError = ref('')
 const person = ref(null)
@@ -140,6 +141,12 @@ const covered = [
         <FormControl v-model="firm.epf_registered" type="checkbox" label="Registered for EPF" :disabled="!isAdmin" />
         <FormControl v-model="firm.esic_registered" type="checkbox" label="Registered for ESIC" :disabled="!isAdmin" />
         <FormControl v-model="firm.deduct_tds" type="checkbox" label="Deduct income tax (TDS) from salaries" :disabled="!isAdmin" />
+        <FormControl
+          v-model="firm.gratuity_applies"
+          type="checkbox"
+          label="Gratuity applies: 10 or more people on any day in the past year"
+          :disabled="!isAdmin"
+        />
         <template v-if="firm.state">
           <FormControl v-model="firm.pt_registered" type="checkbox" label="Registered for Profession Tax (PTRC)" :disabled="!isAdmin" />
           <FormControl v-model="firm.lwf_registered" type="checkbox" label="Registered for the Labour Welfare Fund" :disabled="!isAdmin" />

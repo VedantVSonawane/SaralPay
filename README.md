@@ -3,12 +3,13 @@
 Open-source payroll for small Indian firms that explains every rupee. See `SRS_SaralPay.docx` for the
 requirements and [docs/phases.md](docs/phases.md) for what is built.
 
-Built first for Maharashtra: EPF, ESIC, Profession Tax, the Labour Welfare Fund, income tax (TDS), and the State's
-registers and wage slip.
+Built first for Maharashtra: EPF, ESIC, Profession Tax, the Labour Welfare Fund, income tax (TDS), final
+settlement, and the State's registers and wage slip.
 
 This is a student project in development. We checked the rules against official sources where we could, but no
 accountant has, and no filing file has been tried on a portal. Do not use it for real payroll yet. See
-[docs/rules.md](docs/rules.md) and [docs/security.md](docs/security.md). To show it to someone, follow
+[docs/rules.md](docs/rules.md) and [docs/security.md](docs/security.md). Accountants can help by answering the
+[checklist](docs/accountant-checklist.md). To show it to someone, follow
 [docs/demo.md](docs/demo.md).
 
 ## Start SaralPay

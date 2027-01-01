@@ -14,13 +14,16 @@ from .models import (
     MonthInput,
     PayItem,
     PayrollRun,
+    Payslip,
     PayWarning,
     Period,
+    Settlement,
     TaxInput,
 )
 from .money import ZERO
 from .payroll import calculate_run
 from .rules import load_rules
+from .settlement import deadlines
 
 
 def _items(rows) -> tuple[PayItem, ...]:
@@ -35,7 +38,18 @@ def _employee(row: dict) -> Employee:
 def _month(row: dict) -> MonthInput:
     advances = tuple(Advance(**a) for a in row.get("advances", ()))
     tax = TaxInput(**row.get("tax", {}))
-    return MonthInput(**{**row, "extras": _items(row.get("extras", ())), "advances": advances, "tax": tax})
+    if settled := row.get("settlement"):
+        paid_on = date.fromisoformat(settled["paid_on"]) if settled.get("paid_on") else None
+        settled = Settlement(**{**settled, "paid_on": paid_on})
+    return MonthInput(
+        **{
+            **row,
+            "extras": _items(row.get("extras", ())),
+            "advances": advances,
+            "tax": tax,
+            "settlement": settled or None,
+        }
+    )
 
 
 def parse_json(text: str | bytes):
@@ -75,6 +89,17 @@ def _warning(warning: PayWarning) -> dict:
     return {"code": warning.code, "message": warning.message, "blocking": warning.blocking}
 
 
+def _settlement(slip: Payslip) -> dict:
+    settled = slip.month.settlement
+    return {
+        "tax_free": str(slip.tax_free),
+        "paid_amount": str(settled.paid_amount),
+        "paid_on": settled.paid_on.isoformat() if settled.paid_on else None,
+        "to_pay": str(slip.net - settled.paid_amount),
+        "due": {k: v.isoformat() for k, v in deadlines(slip.employee.left_on, settled.reason).items()},
+    }
+
+
 def run_to_dict(run: PayrollRun) -> dict:
     """Amounts are strings, so no precision is lost on the way to the browser."""
     employer = sum((x.amount for s in run.payslips for x in s.employer), ZERO)
@@ -93,6 +118,8 @@ def run_to_dict(run: PayrollRun) -> dict:
                 "deductions": [_line(x) for x in s.deductions],
                 "employer": [_line(x) for x in s.employer],
                 "warnings": [_warning(w) for w in s.warnings],
+                # Left out for everyone else, so that pay runs approved before settlements existed still match
+                **({"settlement": _settlement(s)} if s.settled else {}),
             }
             for s in run.payslips
         ],

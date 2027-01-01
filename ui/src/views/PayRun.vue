@@ -3,8 +3,9 @@ import { computed, reactive, ref } from 'vue'
 import { Badge, Button, Dialog, FormControl, TextInput, toast } from 'frappe-ui'
 import ExplainLines from './ExplainLines.vue'
 import { leavingReasons, zeroDayReasons } from '../reasons'
-import { act, changeMonth, inr, isAdmin, locked, needFixing, people, slipOf, stages, status, store, unsaved } from '../store'
+import { act, changeMonth, inr, isAdmin, leaving, locked, needFixing, people, slipOf, stages, status, store, unsaved } from '../store'
 
+defineEmits(['go'])
 const inputs = [
   ['unpaid_days', 'Unpaid days'],
   ['overtime_hours', 'Overtime hours'],
@@ -122,6 +123,11 @@ function move(event, row, column) {
   </div>
   <p v-if="needFixing" class="mb-3 text-sm text-red-700">
     Fix the items marked “Fix” for {{ needFixing }} {{ needFixing === 1 ? 'person' : 'people' }} before approving.
+  </p>
+
+  <p v-if="leaving.length" class="note note-check mb-3">
+    <strong>Leaving this month:</strong> {{ leaving.map((p) => p.employee_name).join(', ') }}. Their pay includes a final
+    settlement. <button class="underline underline-offset-4" @click="$emit('go', 'Final settlement')">Open Final settlement</button>
   </p>
 
   <section v-if="leavers.length" class="card mb-3">

@@ -5,6 +5,13 @@ export const zeroDayReasons = [
   { label: 'Strike or lockout', value: '9' },
   { label: 'No work', value: '11' },
 ]
+export const settlementReasons = [
+  { label: 'Choose a reason', value: '' },
+  ...['Resigned', 'Retired', 'Dismissed', 'Retrenched', 'Left a fixed-term contract', 'Disabled', 'Died'].map((value) => ({
+    label: value,
+    value,
+  })),
+]
 export const leavingReasons = [
   { label: 'Choose a reason', value: '' },
   { label: 'Left service', value: 'Left service' },

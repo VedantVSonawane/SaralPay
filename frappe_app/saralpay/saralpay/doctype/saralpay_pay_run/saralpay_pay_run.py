@@ -17,6 +17,10 @@ ENTRY_FIELDS = (
     "reimbursement",
     "esic_zero_days_reason",
     "attendance",
+    "leaving_reason",
+    "leave_days",
+    "settled_amount",
+    "settled_on",
 )
 LOCK_FIELDS = (
     "status",
@@ -134,7 +138,7 @@ def _entries(doc):
     return [
         tuple(
             str(row.get(f) or "")
-            if f in ("employee", "esic_zero_days_reason", "attendance")
+            if f in ("employee", "esic_zero_days_reason", "attendance", "leaving_reason", "settled_on")
             else flt(row.get(f))
             for f in ENTRY_FIELDS
         )
