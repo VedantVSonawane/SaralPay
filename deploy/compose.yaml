@@ -32,12 +32,12 @@ services:
       - database:/var/lib/mysql
 
   redis-cache:
-    image: redis:8.6-alpine
+    image: redis:8.12-alpine
     restart: unless-stopped
     command: ["redis-server", "--save", "", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
 
   redis-queue:
-    image: redis:8.6-alpine
+    image: redis:8.12-alpine
     restart: unless-stopped
 
   setup:
