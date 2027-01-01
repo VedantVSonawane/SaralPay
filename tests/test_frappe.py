@@ -114,8 +114,10 @@ def month(owner):
         # A draft in the month before would hold up income tax
         before = f"{year - (number == 1)}-{(number - 2) % 12 + 1:02}"
         states = [owner.ok("get_state", month=m) for m in (chosen, month_after(chosen), before)]
-        # Someone who left the month before would also have to be reported
-        if not any(s["version"] or s["esic_leavers"] for s in states):
+        # Someone who left the month before would also have to be reported, and someone an earlier
+        # run left behind would still need a leaving reason
+        left_behind = [p for s in states for p in s["employees"] if p["left_on"] and p["id"] in s["in_month"]]
+        if not left_behind and not any(s["version"] or s["esic_leavers"] for s in states):
             return chosen
     raise AssertionError("No unused month found")
 

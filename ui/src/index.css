@@ -19,6 +19,7 @@ body {
 /* Frappe UI's label, required mark and amber badge are too faint to read easily */
 .text-ink-gray-5 { color: #475569 !important; }
 .text-ink-red-3 { color: #b91c1c !important; }
+.text-ink-blue-2 { color: #1e40af !important; }
 .text-ink-amber-3 { color: #92400e !important; }
 .brand { background: #1e40af !important; color: #fff !important; }
 .brand:hover { background: #1d4ed8 !important; }

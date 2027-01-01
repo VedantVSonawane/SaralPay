@@ -52,8 +52,8 @@ Measured on 1 January 2027 on a copy of the demo on this laptop.
 | Test | Result |
 | --- | --- |
 | 100 requests at once for 10 seconds, on the pay run | 31 a second and no errors; most took about 3 seconds. Alone, one takes 0.07 seconds |
-| Lighthouse, as a phone | Performance 93 of 100, main content in 1.0 second |
-| axe accessibility rules (WCAG 2.1 AA) on every page | AXE_RESULT |
+| Lighthouse, as a phone | Performance 92 of 100, accessibility 100, main content in 0.8 seconds |
+| axe accessibility rules (WCAG 2.1 AA) on every page | No problems, after darkening some labels |
 | gitleaks on the whole published history | No secrets found |
 | Restoring a backup after deleting the data and the key | Everything came back, in 46 seconds |
 
