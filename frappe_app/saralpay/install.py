@@ -15,3 +15,29 @@ def secure_sign_in():
     settings.update(SIGN_IN)
     settings.flags.ignore_mandatory = True
     settings.save(ignore_permissions=True)
+
+
+def open_sign_up():
+    """Anyone may ask for an account, but it opens nothing until a SaralPay admin gives it access.
+
+    People with access also enter a code sent by email. Frappe's own Administrator account does not,
+    so that a broken mail server cannot lock everyone out.
+    """
+    settings = frappe.get_doc("System Settings")
+    settings.update(
+        {
+            "enable_two_factor_auth": 1,
+            "two_factor_method": "Email",
+            "otp_issuer_name": "SaralPay",
+            "max_signups_allowed_per_hour": 20,
+            "reset_password_link_expiry_duration": 24 * 60 * 60,
+            "app_name": "SaralPay",
+        }
+    )
+    settings.flags.ignore_mandatory = True
+    settings.save(ignore_permissions=True)
+    frappe.db.set_value("Role", "All", "two_factor_auth", 0)  # Frappe turns this on for every account
+    for role in ("SaralPay Admin", "SaralPay Accountant"):
+        frappe.db.set_value("Role", role, "two_factor_auth", 1)
+    frappe.db.set_single_value("Website Settings", {"disable_signup": 0, "app_name": "SaralPay"})
+    frappe.clear_cache()

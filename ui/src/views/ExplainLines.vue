@@ -10,10 +10,10 @@ const rule = (id) => (props.rules ?? result.value?.rules)?.[id]
     <div class="flex justify-between gap-4 font-medium"><span>{{ line.label }}</span><span class="num">{{ inr(line.amount) }}</span></div>
     <p class="mt-1 text-sm text-slate-700">{{ line.why }}</p>
     <dl v-if="line.rules.length" class="mt-2 space-y-1 text-sm text-slate-600">
-      <div v-if="line.rate" class="flex gap-4">
-        <div class="flex gap-1"><dt>Wage base:</dt><dd>{{ inr(line.base) }}</dd></div>
-        <div class="flex gap-1"><dt>Rate:</dt><dd>{{ percent(line.rate) }}</dd></div>
-      </div>
+      <template v-if="line.rate">
+        <div class="mr-4 inline-flex gap-1"><dt>Wage base:</dt><dd>{{ inr(line.base) }}</dd></div>
+        <div class="inline-flex gap-1"><dt>Rate:</dt><dd>{{ percent(line.rate) }}</dd></div>
+      </template>
       <div v-for="id in line.rules" :key="id">
         <dt class="inline">Rule: </dt>
         <dd class="inline">{{ rule(id)?.source }}

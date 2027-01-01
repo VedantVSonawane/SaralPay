@@ -30,7 +30,14 @@ RUN mv sites/assets assets \
     && ln -sfn /home/frappe/frappe-bench/apps/saralpay/saralpay/public assets/saralpay \
     && printf 'frappe\nsaralpay\n' > apps.txt
 
+# Keep the port in the address, or Frappe sends people to one that does not open
+USER root
+RUN sed -i 's/proxy_set_header Host $host;/proxy_set_header Host $http_host;/' /templates/nginx/frappe.conf.template \
+    && grep -q 'Host $http_host;' /templates/nginx/frappe.conf.template
+USER frappe
+
 COPY --chmod=755 deploy/start.sh /usr/local/bin/saralpay
+COPY --chmod=755 deploy/backup.sh /usr/local/bin/saralpay-backup
 COPY --chown=frappe:0 pyproject.toml README.md /home/frappe/engine/
 COPY --chown=frappe:0 saralpay_engine /home/frappe/engine/saralpay_engine
 COPY --chown=frappe:0 frappe_app apps/saralpay

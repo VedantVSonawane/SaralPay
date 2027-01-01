@@ -6,6 +6,12 @@ import { act, inr, isAdmin, locked, needFixing, people, result, status, store } 
 
 defineEmits(['go'])
 const downloading = ref(false)
+const system = computed(() => store.state.system)
+const backupProblem = computed(() => {
+  if (!system.value) return ''
+  if (system.value.backup_hours === null) return 'No backup has been made yet.'
+  return system.value.backup_hours >= 48 ? `The last backup is ${Math.floor(system.value.backup_hours / 24)} days old.` : ''
+})
 const totals = computed(() => result.value?.totals)
 const show = (key) => (totals.value ? inr(totals.value[key]) : '–')
 const day = (date) => new Date(date + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -37,6 +43,17 @@ async function saveChallans() {
 </script>
 
 <template>
+  <p v-if="backupProblem" class="note note-check mb-3">
+    <strong>Check:</strong> {{ backupProblem }} Ask whoever runs SaralPay to look at the backup service.
+  </p>
+  <div v-if="system?.waiting" class="note note-check mb-3 flex flex-wrap items-center gap-3">
+    <span>{{ system.waiting }} {{ system.waiting === 1 ? 'person is' : 'people are' }} waiting for you to approve their account.</span>
+    <Button label="Open People" @click="$emit('go', 'People')" />
+  </div>
+  <p v-if="system?.errors" class="note note-check mb-3">
+    <strong>Check:</strong> SaralPay recorded {{ system.errors }} {{ system.errors === 1 ? 'error' : 'errors' }} in the past 7
+    days. Ask whoever runs SaralPay to read the Error Log.
+  </p>
   <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
     <div class="card">
       <p class="text-sm text-slate-600">Net pay</p>

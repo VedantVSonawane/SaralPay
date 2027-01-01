@@ -6,7 +6,8 @@ app_email = "team@example.com"
 app_license = "gpl-3.0"
 
 home_page = "saralpay"
-after_install = "saralpay.install.secure_sign_in"
+after_install = ["saralpay.install.secure_sign_in", "saralpay.install.open_sign_up"]
+override_whitelisted_methods = {"frappe.core.doctype.user.user.sign_up": "saralpay.people.sign_up"}
 add_to_apps_screen = [
     {
         "name": "saralpay",

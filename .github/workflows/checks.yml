@@ -1,0 +1,98 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Lint and engine tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest -q
+
+  screens:
+    name: Build the screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci --no-fund
+      - run: npm run build
+
+  secrets:
+    name: Look for leaked secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the whole history, not just the latest files
+      - run: docker run --rm --volume "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --verbose
+
+  app:
+    name: Whole app, with a backup and restore
+    needs: [engine, screens]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SARALPAY_URL: http://127.0.0.1:8200
+      SARALPAY_INBOX: http://127.0.0.1:8025
+    steps:
+      - uses: actions/checkout@v7
+      - name: Free disk space for the Frappe build
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pytest xlrd
+      - name: Create throwaway passwords
+        working-directory: deploy
+        run: |
+          while IFS= read -r line; do
+            case $line in
+              *_PASSWORD=) echo "$line$(openssl rand -hex 18)" ;;
+              *) echo "$line" ;;
+            esac
+          done < .env.example > .env
+          mkdir backups && chmod 777 backups
+      - run: docker build --file deploy/Containerfile --tag saralpay:local .
+      - name: Start SaralPay and wait until it is healthy
+        working-directory: deploy
+        run: docker compose up --detach --wait --wait-timeout 600
+      - run: pytest -q tests/test_frappe.py
+      - name: Back up and test the restore
+        working-directory: deploy
+        run: |
+          docker compose exec -T backup saralpay-backup now
+          docker compose exec -T backup saralpay-backup test
+      - if: failure()
+        working-directory: deploy
+        run: docker compose logs --tail 80 setup web backup

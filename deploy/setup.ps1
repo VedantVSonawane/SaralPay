@@ -33,3 +33,4 @@ docker compose up --detach
 if ($LASTEXITCODE) { throw 'SaralPay did not start. See: docker compose logs setup' }
 $port = (Select-String -Path .env -Pattern '^PORT=(\d+)').Matches[0].Groups[1].Value
 "Open http://localhost:$port. Sign-in details are in deploy\.env."
+if (Select-String -Path .env -Pattern '^MAIL_SERVER=inbox' -Quiet) { 'Sign-in codes and other emails arrive in the pretend inbox at http://localhost:8025.' }

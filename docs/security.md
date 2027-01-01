@@ -7,7 +7,11 @@ guest, and checking the packages. This was our own check, not an independent pen
 
 | Risk | How SaralPay handles it |
 | --- | --- |
-| Someone without an account | Every call checks the role. Sign-up is off |
+| Someone without an account | Every call checks the role. Anyone can sign up, but sees nothing until an admin gives them access |
+| A stolen password | Admins and accountants also enter a code sent by email. Changing a password signs out every other device |
+| An admin locking everyone out | Admins cannot change or turn off their own account |
+| Finding out who has an account | Sign-up gives the same answer either way, and is limited per hour |
+| Injected scripts | The page may load only SaralPay's own files (content security policy) |
 | An accountant approving or paying | Only an admin can approve, reopen or mark paid, including through Frappe's own API |
 | Approved amounts being changed | Inputs, amounts and bank details are locked at approval. Paid is final |
 | Pay redirected to another account | The dashboard names anyone whose bank details changed since the last paid month |
@@ -41,10 +45,24 @@ no usable fix. Build with a newer `FRAPPE_VERSION` in `deploy/Containerfile` whe
 
 Check again with `npm audit` in `ui` and `pip-audit` on the image.
 
+## Speed, load and accessibility
+
+Measured on 1 January 2027 on a copy of the demo on this laptop.
+
+| Test | Result |
+| --- | --- |
+| 100 requests at once for 10 seconds, on the pay run | 31 a second and no errors; most took about 3 seconds. Alone, one takes 0.07 seconds |
+| Lighthouse, as a phone | Performance 92 of 100, accessibility 100, main content in 0.8 seconds |
+| axe accessibility rules (WCAG 2.1 AA) on every page | No problems, after darkening some labels |
+| gitleaks on the whole published history | No secrets found |
+| Restoring a backup after deleting the data and the key | Everything came back, in 46 seconds |
+
 ## Before real employee data
 
 1. **Use HTTPS.** Needed as soon as anyone opens SaralPay from another computer. Without it, passwords travel unprotected.
-2. **Turn on two-step sign-in** for admins, in Frappe's System Settings.
+2. **Set up real email.** Until then, sign-in codes go to a pretend inbox that anyone on this computer can open.
+   Frappe's `Administrator` account has no code, so that a broken mail server cannot lock everyone out. Give it a long
+   password and use it only for repairs.
 3. **Do not load the demo.** Set `LOAD_DEMO=0` and give each person their own sign-in.
 4. **Protect backups.** Names, dates of birth and pay in them are readable. Encrypt each copy, and keep the site's
    `encryption_key` somewhere else. Anyone with both can read every bank and Aadhaar number.

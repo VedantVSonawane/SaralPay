@@ -8,8 +8,16 @@
     {% for style in styles %}<link rel="stylesheet" href="/assets/saralpay/ui/{{ style }}" />{% endfor %}
   </head>
   <body>
+    {% if waiting %}
+    <main style="max-width: 28rem; margin: 20vh auto 0; padding: 0 1rem; font-family: system-ui, sans-serif; line-height: 1.5">
+      <h1 style="font-size: 1.25rem">Your account is waiting for approval</h1>
+      <p>A SaralPay admin at your firm has to give you access. We will email you when they do.</p>
+      <p><a href="/?cmd=web_logout">Sign out</a></p>
+    </main>
+    {% else %}
     <div id="app"></div>
-    <script>window.csrf_token = {{ csrf_token | tojson }}</script>
+    <script nonce="{{ nonce }}">window.csrf_token = {{ csrf_token | tojson }}</script>
     <script type="module" src="/assets/saralpay/ui/{{ script }}"></script>
+    {% endif %}
   </body>
 </html>

@@ -9,4 +9,5 @@ dist/
 # Real payroll data must never reach Git (SRS: Privacy)
 /private/
 /output/
+/deploy/backups/
 ~$*

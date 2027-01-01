@@ -9,6 +9,7 @@ import json
 import os
 import random
 import re
+import time
 import zipfile
 from http.cookiejar import CookieJar
 from pathlib import Path
@@ -20,7 +21,21 @@ import pytest
 
 URL = os.environ.get("SARALPAY_URL")
 pytestmark = pytest.mark.skipif(not URL, reason="Set SARALPAY_URL to test a running demo")
+INBOX = os.environ.get("SARALPAY_INBOX", "http://127.0.0.1:8025")
 ENV = Path(__file__).parent.parent / "deploy" / ".env"
+
+
+def newest_email(to, subject):
+    """The text of the newest email in the pretend inbox."""
+    query = quote(f'to:"{to}" subject:"{subject}"')
+    for _ in range(20):
+        with build_opener().open(f"{INBOX}/api/v1/search?query={query}", timeout=10) as found:
+            messages = json.load(found)["messages"]
+        if messages:
+            with build_opener().open(f"{INBOX}/api/v1/message/{messages[0]['ID']}", timeout=10) as message:
+                return json.load(message)["Text"]
+        time.sleep(0.5)
+    raise AssertionError(f"No email to {to} about {subject}")
 
 
 class Person:
@@ -28,7 +43,12 @@ class Person:
         self.opener = build_opener(HTTPCookieProcessor(CookieJar()))
         self.token = ""
         if email:
-            status, _ = self.request("/api/method/login", {"usr": email, "pwd": password})
+            status, body = self.request("/api/method/login", {"usr": email, "pwd": password})
+            assert status == 200
+            first = json.loads(body)
+            assert "verification" in first, "Two-step sign-in is off"
+            code = re.search(r"\b(\d{6})\b", newest_email(email, "Verification Code"))[1]
+            status, _ = self.request("/api/method/login", {"otp": code, "tmp_id": first["tmp_id"]})
             assert status == 200
             page = self.request("/saralpay")[1].decode()
             self.token = re.search(r'csrf_token = "(\w+)"', page)[1]
@@ -94,8 +114,10 @@ def month(owner):
         # A draft in the month before would hold up income tax
         before = f"{year - (number == 1)}-{(number - 2) % 12 + 1:02}"
         states = [owner.ok("get_state", month=m) for m in (chosen, month_after(chosen), before)]
-        # Someone who left the month before would also have to be reported
-        if not any(s["version"] or s["esic_leavers"] for s in states):
+        # Someone who left the month before would also have to be reported, and someone an earlier
+        # run left behind would still need a leaving reason
+        left_behind = [p for s in states for p in s["employees"] if p["left_on"] and p["id"] in s["in_month"]]
+        if not left_behind and not any(s["version"] or s["esic_leavers"] for s in states):
             return chosen
     raise AssertionError("No unused month found")
 
@@ -136,6 +158,33 @@ def test_guests_see_only_the_sign_in_page():
     assert "csrf_token =" not in page or "/assets/saralpay/ui/" not in page
     assert guest.call("get_state", month="2026-10")[0] == 403
     assert guest.request("/api/resource/SaralPay%20Employee")[0] == 403
+
+
+def test_health_says_little_to_guests():
+    status, body = Person().request("/api/method/saralpay.api.health")
+    assert status == 200 and json.loads(body)["message"] == {"status": "ok", "down": []}
+
+
+def test_page_allows_only_its_own_scripts(owner):
+    with owner.opener.open(URL + "/saralpay", timeout=30) as page:
+        policy, html = page.headers["Content-Security-Policy"], page.read().decode()
+    nonce = re.search(r"script-src 'self' 'nonce-([\w-]+)'", policy)[1]
+    assert html.count("<script nonce=") == 1 and f'nonce="{nonce}"' in html
+    assert "default-src 'none'" in policy and "frame-ancestors 'none'" in policy
+
+
+def test_screen_errors_reach_the_admin(owner, accountant, month):
+    before = owner.ok("get_state", month=month)["system"]["errors"]
+    assert accountant.call("report_screen_error", message="Test error", details="x" * 9000)[0] == 200
+    system = owner.ok("get_state", month=month)["system"]
+    assert system["errors"] == before + 1
+    assert accountant.ok("get_state", month=month)["system"] is None
+    assert Person().call("report_screen_error", message="From a guest")[0] == 403
+
+
+def test_sign_in_page_keeps_the_port(owner):
+    with owner.opener.open(f"{URL}/login?redirect-to=/saralpay", timeout=30) as page:
+        assert page.url == f"{URL}/saralpay"
 
 
 def test_wrong_password_is_refused():
@@ -527,3 +576,70 @@ def test_saving_needs_the_csrf_token(passwords):
     person = Person("accountant@example.com", passwords["DEMO_ACCOUNTANT_PASSWORD"])
     person.token = ""
     assert person.call("save_entries", month="2026-10", entries={})[0] == 400
+
+
+def people(who, method, **data):
+    status, body = who.request(f"/api/method/saralpay.people.{method}", data)
+    return status, json.loads(body)
+
+
+def sign_up(email):
+    data = {"email": email, "full_name": "New Person", "redirect_to": ""}
+    return Person().request("/api/method/frappe.core.doctype.user.user.sign_up", data)
+
+
+def test_new_person_signs_up_and_waits_for_an_admin(owner, accountant):
+    email, password = f"new{random.randint(10**8, 10**9)}@example.com", "Correct-horse-battery-7"
+    status, body = sign_up(email)
+    assert status == 200 and json.loads(body)["message"][0] == 1
+    assert sign_up(email)[1] == body  # does not reveal that the account exists
+    key = re.search(r"update-password\?key=(\w+)", newest_email(email, ""))[1]
+    newcomer = Person()
+    answer = newcomer.request(
+        "/api/method/frappe.core.doctype.user.user.update_password", {"key": key, "new_password": password}
+    )
+    assert answer[0] == 200 and "http" not in json.loads(answer[1])["message"], answer
+    page = newcomer.request("/saralpay")[1].decode()
+    assert "waiting for approval" in page and "csrf_token" not in page
+    assert newcomer.request("/api/method/saralpay.api.get_state?month=2026-12")[0] == 403
+    assert newcomer.request("/api/resource/SaralPay%20Employee")[0] == 403
+
+    assert people(accountant, "accounts")[0] == 403
+    assert people(accountant, "set_access", user=email, access="Admin")[0] == 403
+    account = next(a for a in people(owner, "accounts")[1]["message"] if a["id"] == email)
+    assert account["access"] == "" and account["confirmed"]
+    assert people(owner, "set_access", user=email, access="Accountant")[0] == 200
+    assert "approved" in newest_email(email, "You can now use SaralPay")
+
+    approved = Person(email, password)  # asks for a code now
+    assert approved.ok("get_state", month="2026-12")["user"]["is_admin"] is False
+    assert people(approved, "profile")[1]["message"]["two_step"] is True
+    assert people(approved, "save_name", name="Renamed Person")[1]["message"]["name"] == "Renamed Person"
+    assert people(approved, "change_password", old="wrong", new=password + "x")[0] != 200
+    other_device = Person(email, password)
+    assert people(approved, "change_password", old=password, new=password + "x")[0] == 200
+    assert other_device.call("get_state", month="2026-12")[0] in (401, 403)
+
+    approved = Person(email, password + "x")
+    assert people(owner, "set_enabled", user=email, enabled=False)[0] == 200
+    assert approved.call("get_state", month="2026-12")[0] in (401, 403)
+    assert Person().request("/api/method/login", {"usr": email, "pwd": password + "x"})[0] == 401
+
+
+def test_admin_invites_but_cannot_change_own_or_server_accounts(owner):
+    email = f"invited{random.randint(10**8, 10**9)}@example.com"
+    assert people(owner, "invite", email=email, full_name="Invited", access="Owner")[0] == 417
+    assert people(owner, "invite", email=email, full_name="Invited", access="Accountant")[0] == 200
+    assert "update-password?key=" in newest_email(email, "")
+    assert people(owner, "invite", email=email, full_name="Invited", access="Accountant")[0] == 417
+    assert people(owner, "set_access", user="owner@example.com", access="Accountant")[0] == 417
+    assert people(owner, "set_enabled", user="Administrator", enabled=False)[0] == 417
+    people(owner, "set_enabled", user=email, enabled=False)
+
+
+def test_wrong_code_is_refused(passwords):
+    person = Person()
+    details = {"usr": "owner@example.com", "pwd": passwords["DEMO_OWNER_PASSWORD"]}
+    first = json.loads(person.request("/api/method/login", details)[1])
+    assert person.request("/api/method/login", {"otp": "000000", "tmp_id": first["tmp_id"]})[0] == 401
+    assert person.request("/api/method/saralpay.api.get_state?month=2026-12")[0] == 403

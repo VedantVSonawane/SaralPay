@@ -3,11 +3,14 @@
 import io
 import json
 import re
+import time
 import zipfile
 
 import frappe
 from frappe import _
-from frappe.utils import getdate, nowdate
+from frappe.rate_limiter import rate_limit
+from frappe.utils import add_days, getdate, now_datetime, nowdate
+from frappe.utils.background_jobs import get_redis_conn
 
 from saralpay.payroll import (
     TAX_FIELDS,
@@ -29,6 +32,7 @@ from saralpay.payroll import (
     salary,
     year_of,
 )
+from saralpay.people import waiting
 from saralpay.saralpay.doctype.saralpay_pay_run.saralpay_pay_run import ENTRY_FIELDS
 from saralpay_engine.models import Period
 from saralpay_engine.tds import quarter, statement_due
@@ -141,8 +145,10 @@ def _state(month: str, worked_out: tuple[dict, dict] | None = None) -> dict:
         "error": error,
         "user": {
             "name": frappe.utils.get_fullname(),
+            "email": frappe.session.user,
             "is_admin": "SaralPay Admin" in frappe.get_roles(),
         },
+        "system": _system() if "SaralPay Admin" in frappe.get_roles() else None,
         "history": history(run.name) if run.name else [],
     }
 
@@ -188,6 +194,43 @@ def history(name: str) -> list[dict]:
                     }
                 )
     return events
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def health():
+    """For Docker and uptime monitors. Says only which part is down."""
+    down = []
+    for name, check in {
+        "database": lambda: frappe.db.sql("select 1"),
+        "cache": lambda: frappe.cache.ping(),
+        "queue": lambda: get_redis_conn().ping(),
+    }.items():
+        try:
+            check()
+        except Exception:  # noqa: BLE001  any failure means that part is down
+            down.append(name)
+    if down:
+        frappe.local.response.http_status_code = 503
+    return {"status": "down" if down else "ok", "down": down}
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=60 * 60, ip_based=False, user_based=True)
+def report_screen_error(message: str, details: str = ""):
+    """An unexpected error in someone's browser, kept in Frappe's Error Log with the server's own errors."""
+    _check()
+    frappe.log_error(f"SaralPay screen: {str(message)[:100]}", str(details)[:3000] or "No details")
+
+
+def _system() -> dict:
+    """What an admin should know about the server: recent errors and the age of the last backup."""
+    recent = {"creation": (">", add_days(now_datetime(), -7))}
+    try:
+        with open(frappe.get_site_path(".last-backup")) as file:
+            hours = int((time.time() - int(file.read())) // 3600)
+    except (OSError, ValueError):
+        hours = None
+    return {"errors": frappe.db.count("Error Log", recent), "backup_hours": hours, "waiting": waiting()}
 
 
 @frappe.whitelist()
