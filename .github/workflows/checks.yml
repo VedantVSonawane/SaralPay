@@ -84,6 +84,13 @@ jobs:
             esac
           done < .env.example > .env
           mkdir backups && chmod 777 backups
+      - name: Check the server setup files
+        working-directory: deploy
+        run: |
+          bash -n setup.sh
+          DOMAIN=payroll.example.com docker compose --file compose.yaml --file compose.server.yaml config --quiet
+          docker run --rm --env DOMAIN=payroll.example.com --volume "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile
       - run: docker build --file deploy/Containerfile --tag saralpay:local .
       - name: Start SaralPay and wait until it is healthy
         working-directory: deploy
