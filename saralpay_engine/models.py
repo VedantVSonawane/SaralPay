@@ -1,0 +1,172 @@
+"""Inputs and results of a payroll calculation."""
+
+from calendar import monthrange
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from enum import StrEnum
+
+from .money import ZERO, dec
+
+
+class Treatment(StrEnum):
+    """How a pay component counts under the Code on Wages definition."""
+
+    WAGES = "wages"  # basic, DA, retaining allowance, and anything not specifically excluded
+    EXCLUDED = "excluded"  # HRA, conveyance, overtime, commission, statutory bonus
+    OUTSIDE = "outside"  # not pay for this test, such as expense reimbursement
+
+
+@dataclass(frozen=True)
+class PayItem:
+    name: str
+    amount: Decimal
+    treatment: Treatment
+
+    def __post_init__(self):
+        object.__setattr__(self, "amount", dec(self.amount))
+        object.__setattr__(self, "treatment", Treatment(self.treatment))
+        if self.amount < 0:
+            raise ValueError(f"{self.name}: amount cannot be negative")
+
+
+@dataclass(frozen=True)
+class Advance:
+    name: str
+    outstanding: Decimal
+    instalment: Decimal
+
+    def __post_init__(self):
+        for key in ("outstanding", "instalment"):
+            object.__setattr__(self, key, dec(getattr(self, key)))
+            if getattr(self, key) < 0:
+                raise ValueError(f"{self.name}: {key} cannot be negative")
+
+
+@dataclass(frozen=True)
+class Employee:
+    id: str
+    name: str
+    salary: tuple[PayItem, ...]  # full monthly amounts
+    date_of_birth: date | None = None
+    joined_on: date | None = None
+    left_on: date | None = None
+    uan: str = ""
+    esic_number: str = ""
+    epf_member: bool = True
+    eps_member: bool = True
+    epf_on_actual_wages: bool = False
+    has_disability: bool = False
+    # Was this person covered when the current ESIC contribution period began
+    # (1 April or 1 October)? None means not recorded.
+    esic_covered_at_period_start: bool | None = None
+
+
+@dataclass(frozen=True)
+class MonthInput:
+    """What changes each month for one employee."""
+
+    unpaid_days: Decimal = ZERO
+    overtime_hours: Decimal = ZERO
+    extras: tuple[PayItem, ...] = ()
+    advances: tuple[Advance, ...] = ()
+
+    def __post_init__(self):
+        for key in ("unpaid_days", "overtime_hours"):
+            object.__setattr__(self, key, dec(getattr(self, key)))
+            if getattr(self, key) < 0:
+                raise ValueError(f"{key} cannot be negative")
+
+
+@dataclass(frozen=True)
+class Firm:
+    name: str
+    headcount: int
+    epf_registered: bool = True
+    esic_registered: bool = True
+    epf_rate: Decimal = Decimal("0.12")
+    # Overtime basis varies by State and by firm, so it is a setting.
+    overtime_days_per_month: int = 26
+    overtime_hours_per_day: int = 8
+    overtime_multiplier: Decimal = Decimal(2)
+
+    def __post_init__(self):
+        for key in ("epf_rate", "overtime_multiplier"):
+            object.__setattr__(self, key, dec(getattr(self, key)))
+        if self.overtime_days_per_month <= 0 or self.overtime_hours_per_day <= 0:
+            raise ValueError("Overtime days and hours must be above zero")
+
+
+@dataclass(frozen=True)
+class Period:
+    year: int
+    month: int
+
+    @property
+    def start(self) -> date:
+        return date(self.year, self.month, 1)
+
+    @property
+    def end(self) -> date:
+        return date(self.year, self.month, self.days)
+
+    @property
+    def days(self) -> int:
+        return monthrange(self.year, self.month)[1]
+
+
+@dataclass(frozen=True)
+class Line:
+    """One amount, and everything needed to explain it."""
+
+    code: str
+    label: str
+    amount: Decimal
+    why: str
+    base: Decimal | None = None
+    rate: Decimal | None = None
+    rule_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class PayWarning:
+    code: str
+    message: str
+    blocking: bool = False  # must be fixed before statutory files are generated
+
+
+@dataclass(frozen=True)
+class Payslip:
+    employee_id: str
+    employee_name: str
+    paid_days: Decimal
+    earnings: tuple[Line, ...]
+    deductions: tuple[Line, ...]
+    employer: tuple[Line, ...]
+    statutory_wages: Line
+    epf_wages: Decimal
+    eps_wages: Decimal
+    edli_wages: Decimal
+    esic_wages: Decimal
+    warnings: tuple[PayWarning, ...]
+
+    @property
+    def gross(self) -> Decimal:
+        return sum((line.amount for line in self.earnings), ZERO)
+
+    @property
+    def total_deductions(self) -> Decimal:
+        return sum((line.amount for line in self.deductions), ZERO)
+
+    @property
+    def net(self) -> Decimal:
+        return self.gross - self.total_deductions
+
+
+@dataclass(frozen=True)
+class PayrollRun:
+    firm: Firm
+    period: Period
+    payslips: tuple[Payslip, ...]
+    firm_charges: tuple[Line, ...] = ()  # calculated on the firm's totals, not per person
+    warnings: tuple[PayWarning, ...] = field(default=())

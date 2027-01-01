@@ -1,0 +1,56 @@
+{
+  "wages": [
+    {
+      "id": "wages-2025-11-21",
+      "effective_from": "2025-11-21",
+      "status": "unverified",
+      "source": "Code on Wages, 2019, s.2(y) and s.18(3)",
+      "excluded_limit": "0.50",
+      "deduction_limit": "0.50"
+    }
+  ],
+  "epf": [
+    {
+      "id": "epf-2014-09-01",
+      "effective_from": "2014-09-01",
+      "status": "unverified",
+      "source": "EPF wage ceiling of Rs 15,000, in force until 16 September 2026",
+      "ceiling": "15000",
+      "allowed_rates": ["0.12", "0.10"],
+      "eps_rate": "0.0833",
+      "eps_end_age": 58,
+      "edli_rate": "0.005",
+      "admin_rate": "0.005",
+      "admin_minimum": "500",
+      "min_headcount": 20
+    },
+    {
+      "id": "epf-2026-09-17",
+      "effective_from": "2026-09-17",
+      "status": "unverified",
+      "source": "S.O. 5109(E), 17 September 2026",
+      "ceiling": "25000",
+      "allowed_rates": ["0.12", "0.10"],
+      "eps_rate": "0.0833",
+      "eps_end_age": 58,
+      "edli_rate": "0.005",
+      "admin_rate": "0.005",
+      "admin_minimum": "500",
+      "min_headcount": 20
+    }
+  ],
+  "esic": [
+    {
+      "id": "esic-2019-07-01",
+      "effective_from": "2019-07-01",
+      "status": "unverified",
+      "source": "ESI rates from 1 July 2019; ceiling re-notified by S.O. 6339(E), 20 November 2026",
+      "ceiling": "21000",
+      "ceiling_disability": "25000",
+      "employee_rate": "0.0075",
+      "employer_rate": "0.0325",
+      "exempt_daily_wage": "176",
+      "min_headcount": 10
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "firm": {"name": "Sample Traders (made-up data)", "headcount": 22},
+  "period": {"year": 2026, "month": 9},
+  "employees": [
+    {"id": "E1", "name": "Asha Patil", "date_of_birth": "1992-04-10", "uan": "100000000001", "esic_number": "1000000001",
+     "salary": [{"name": "Basic", "amount": "20000", "treatment": "wages"}]},
+    {"id": "E2", "name": "Ravi Kumar", "date_of_birth": "1988-01-22", "uan": "100000000002", "esic_covered_at_period_start": false,
+     "salary": [{"name": "Basic", "amount": "30000", "treatment": "wages"}, {"name": "HRA", "amount": "12000", "treatment": "excluded"}]},
+    {"id": "E3", "name": "Imran Shaikh", "date_of_birth": "1999-11-02", "esic_number": "1000000003",
+     "salary": [{"name": "Basic", "amount": "6000", "treatment": "wages"}, {"name": "HRA", "amount": "12000", "treatment": "excluded"}]}
+  ],
+  "months": {
+    "E1": {"advances": [{"name": "Salary advance", "outstanding": "5000", "instalment": "1000"}]},
+    "E3": {"unpaid_days": "1", "overtime_hours": "4"}
+  }
+}

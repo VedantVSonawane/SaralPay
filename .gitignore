@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.egg-info/
+node_modules/
+dist/
+.env
+# Real payroll data must never reach Git (SRS: Privacy)
+/private/
+~$*
