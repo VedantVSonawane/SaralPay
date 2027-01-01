@@ -180,6 +180,11 @@ def test_screen_errors_reach_the_admin(owner, accountant, month):
     assert Person().call("report_screen_error", message="From a guest")[0] == 403
 
 
+def test_sign_in_page_keeps_the_port(owner):
+    with owner.opener.open(f"{URL}/login?redirect-to=/saralpay", timeout=30) as page:
+        assert page.url == f"{URL}/saralpay"
+
+
 def test_wrong_password_is_refused():
     assert Person().request("/api/method/login", {"usr": "nobody@example.com", "pwd": "x"})[0] == 401
 
