@@ -10,6 +10,7 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
 from .models import EsicLeaver, PayrollRun, Payslip
 from .money import ZERO, inr, nearest_rupee
+from .state import fund_due, fund_share, next_15th
 
 ECR_SEPARATOR = "#~#"
 
@@ -188,31 +189,54 @@ def filing_problems(run: PayrollRun) -> list[str]:
 
 
 def due_date(run: PayrollRun) -> date:
-    """EPF and ESIC are both due by the 15th of the next month."""
-    year, month = run.period.year, run.period.month
-    return date(year + month // 12, month % 12 + 1, 15)
+    """EPF, ESIC and monthly Profession Tax are all due by the 15th of the next month."""
+    return next_15th(run.period)
 
 
-def summary_text(run: PayrollRun) -> str:
-    """Totals to compare with the challans the portals generate."""
+def dues(run: PayrollRun) -> list[dict]:
+    """What the firm must pay, where and by when. Groups with nothing to pay are left out."""
     charges = {c.code: c.amount for c in run.firm_charges}
 
     def total(code):
         return sum((_amount(s, code) for s in run.payslips), ZERO)
 
-    epf = [
-        ("EPF, employees and employer (A/c 1)", total("EPF_EE") + total("EPF_ER")),
-        ("Admin charges (A/c 2)", charges.get("EPF_ADMIN", ZERO)),
-        ("Pension (A/c 10)", total("EPS_ER")),
-        ("EDLI (A/c 21)", charges.get("EDLI", ZERO)),
+    groups = [
+        ("EPF", due_date(run), "", [
+            ("EPF, employees and employer (A/c 1)", total("EPF_EE") + total("EPF_ER")),
+            ("Admin charges (A/c 2)", charges.get("EPF_ADMIN", ZERO)),
+            ("Pension (A/c 10)", total("EPS_ER")),
+            ("EDLI (A/c 21)", charges.get("EDLI", ZERO)),
+        ]),
+        ("ESIC", due_date(run), "", [
+            ("ESIC, employees", total("ESIC_EE")),
+            ("ESIC, employer", charges.get("ESIC_ER", ZERO)),
+        ]),
+        ("Profession Tax", due_date(run), "Firms allowed to file once a year pay by 15 March instead.", [
+            ("Profession Tax, employees", total("PT")),
+        ]),
+        ("Labour Welfare Fund", fund_due(run.period), "Form A-1 follows by the end of that month.", [
+            # Everyone counted owes a share, even where pay was too low to deduct it
+            ("Labour Welfare Fund, employees", fund_share(run)),
+            ("Labour Welfare Fund, employer", total("LWF_ER")),
+        ]),
+    ]  # fmt: skip
+    return [
+        {"name": name, "due": due, "note": note, "rows": rows, "total": amount}
+        for name, due, note, rows in groups
+        if (amount := sum((x for _, x in rows), ZERO))
     ]
-    esic = [("ESIC, employees", total("ESIC_EE")), ("ESIC, employer", charges.get("ESIC_ER", ZERO))]
+
+
+def summary_text(run: PayrollRun) -> str:
+    """Totals to compare with the challans the portals generate."""
     out = [
         run.firm.name,
-        f"Contributions for {run.period.start:%B %Y}, due by {due_date(run):%d %B %Y}",
+        f"Contributions for {run.period.start:%B %Y}",
         "Compare these totals with each portal's challan before paying.",
     ]
-    for title, rows in (("EPF", epf), ("ESIC", esic)):
-        rows = [*rows, (f"{title} total", sum((amount for _, amount in rows), ZERO))]
-        out += ["", *(f"{label:<40}{inr(amount):>14}" for label, amount in rows)]
+    for group in dues(run):
+        out += ["", f"{group['name']}, due by {group['due']:%d %B %Y}"]
+        rows = [*group["rows"], (f"{group['name']} total", group["total"])]
+        out += [f"{label:<40}{inr(amount):>14}" for label, amount in rows]
+        out += [group["note"]] if group["note"] else []
     return "\n".join(out) + "\n"

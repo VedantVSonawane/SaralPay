@@ -7,6 +7,7 @@ from decimal import Decimal
 from .epf import calculate_epf, firm_epf_charges
 from .esic import employee_esic, esic_covered, firm_esic_charge
 from .models import (
+    MAHARASHTRA,
     Employee,
     EsicLeaver,
     Firm,
@@ -21,6 +22,7 @@ from .models import (
 )
 from .money import ZERO, inr, nearest_rupee, percent, to_paisa
 from .rules import rule_days, rule_on
+from .state import FUND, profession_tax, welfare_fund
 from .wages import statutory_wages
 
 
@@ -48,7 +50,13 @@ def calculate_payslip(firm: Firm, employee: Employee, month: MonthInput, period:
         )
         earnings.append(Line("EARNING", item.name, amount, why, base=item.amount))
 
-    monthly = statutory_wages(employee.salary, period.end)
+    in_epf = firm.epf_registered and employee.epf_member
+
+    def employer_pf(wages: Decimal) -> Decimal:
+        shares = calculate_epf(firm, employee, wages, period, start, end).employer
+        return sum((line.amount for line in shares), ZERO)
+
+    monthly = statutory_wages(employee.salary, period.end, employer_pf if in_epf else None)
     if month.overtime_hours:
         overtime = _overtime(firm, monthly.amount, month.overtime_hours)
         earnings.append(overtime)
@@ -58,12 +66,15 @@ def calculate_payslip(firm: Firm, employee: Employee, month: MonthInput, period:
         earnings.append(Line("EXTRA", item.name, amount, "Entered for this month."))
         earned.append(PayItem(item.name, amount, item.treatment))
 
-    wages = statutory_wages(earned, period.end)
+    if tuple(earned) == tuple(employee.salary):
+        wages = monthly  # a plain full month, the usual case
+    else:
+        wages = statutory_wages(earned, period.end, employer_pf if in_epf else None)
     deductions: list[Line] = []
     employer: list[Line] = []
     epf_wages = eps_wages = edli_wages = esic_wages = ZERO
 
-    if firm.epf_registered and employee.epf_member and wages.amount > 0:
+    if in_epf and wages.amount > 0:
         epf = calculate_epf(firm, employee, wages.amount, period, start, end)
         deductions.append(epf.employee)
         employer.extend(epf.employer)
@@ -73,10 +84,21 @@ def calculate_payslip(firm: Firm, employee: Employee, month: MonthInput, period:
     if covered and wages.amount > 0:
         # Whole rupees, because ESIC recalculates contributions from the wages reported.
         esic_wages = nearest_rupee(wages.amount)
-        deductions.append(employee_esic(esic_wages, paid_days, period))
+        deductions.append(employee_esic(esic_wages, monthly.amount, period))
 
-    recoveries, notes = _recover_advances(month, wages.amount, deductions, period)
+    bonus = sum((i.amount for i in month.extras if i.treatment is Treatment.EXCLUDED), ZERO)
+    pay = (wages.base or ZERO) - bonus
+    tax, notes = profession_tax(firm, employee, pay, period)
+    deductions.extend(tax)
+    room = sum((i.amount for i in earned), ZERO) - sum((x.amount for x in deductions), ZERO)
+    fund, fund_employer, fund_notes = welfare_fund(firm, employee, room, period)
+    deductions.extend(fund)
+    employer.extend(fund_employer)
+
+    # For paying wages, the law also counts HRA, conveyance and overtime, but not bonus.
+    recoveries, limited = _recover_advances(month, max(wages.amount, pay), deductions, period)
     deductions.extend(recoveries)
+    notes = [*notes, *fund_notes, *limited]
     warnings = (*_check(firm, employee, monthly, covered, period, start, end), *notes)
     return Payslip(
         employee=employee,
@@ -180,7 +202,8 @@ def _check(firm, employee, monthly: Line, covered, period, start, end) -> list[P
     if monthly.amount > counted:
         warn(
             "WAGE_STRUCTURE",
-            f"Wages are {inr(counted)} a month, under half of pay. Contributions use {inr(monthly.amount)}.",
+            f"Basic, DA and similar pay is {inr(counted)} a month, under half of the total that the law counts."
+            f" Contributions use {inr(monthly.amount)}.",
         )
     if firm.epf_registered:
         ceiling = rule_on("epf", end).amount("ceiling")
@@ -192,8 +215,8 @@ def _check(firm, employee, monthly: Line, covered, period, start, end) -> list[P
             if len(rule_days("epf", start, end)) > 1:
                 warn(
                     "EPF_SPLIT_MONTH",
-                    "The EPF ceiling changed this month and was applied day by day."
-                    " Check this against EPFO's guidance before filing.",
+                    "The EPF ceiling changed this month and was applied day by day, as EPFO's FAQ shows."
+                    " If this person joined EPF or the pension scheme on the day it changed, work it out by hand.",
                 )
         elif monthly.amount <= ceiling:
             warn("EPF_NOT_MEMBER", f"Not an EPF member, but wages are within the {inr(ceiling)} ceiling.")
@@ -215,15 +238,20 @@ def _check(firm, employee, monthly: Line, covered, period, start, end) -> list[P
 
 def _check_firm(firm: Firm, period: Period) -> tuple[PayWarning, ...]:
     found = []
-    for family, name, registered in (
-        ("epf", "EPF", firm.epf_registered),
-        ("esic", "ESIC", firm.esic_registered),
-    ):
+    checks = [("epf", "EPF", firm.epf_registered), ("esic", "ESIC", firm.esic_registered)]
+    if firm.state == MAHARASHTRA:
+        checks.append((FUND, "Labour Welfare Fund", firm.lwf_registered))
+        if not firm.pt_registered:
+            message = (
+                "Employers must register for Profession Tax when anyone's pay is above the tax-free limit."
+            )
+            found.append(PayWarning("PT_REGISTRATION", message))
+    for family, name, registered in checks:
         minimum = rule_on(family, period.end).values["min_headcount"]
         if not registered and firm.headcount >= minimum:
             found.append(
                 PayWarning(
-                    f"{name}_REGISTRATION",
+                    f"{family.upper()}_REGISTRATION",
                     f"{name} usually applies from {minimum} people, and the firm has {firm.headcount}.",
                 )
             )

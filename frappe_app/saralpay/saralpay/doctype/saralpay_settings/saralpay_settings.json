@@ -10,6 +10,9 @@
   "epf_registered",
   "esic_registered",
   "epf_rate",
+  "state",
+  "pt_registered",
+  "lwf_registered",
   "register_section",
   "employer_name",
   "owner_name",
@@ -55,6 +58,24 @@
    "reqd": 1
   },
   {
+   "fieldname": "state",
+   "fieldtype": "Select",
+   "label": "State",
+   "options": "\nMaharashtra"
+  },
+  {
+   "fieldname": "pt_registered",
+   "fieldtype": "Check",
+   "label": "Registered for Profession Tax (PTRC)",
+   "default": "0"
+  },
+  {
+   "fieldname": "lwf_registered",
+   "fieldtype": "Check",
+   "label": "Registered for the Labour Welfare Fund",
+   "default": "0"
+  },
+  {
    "fieldname": "register_section",
    "fieldtype": "Section Break",
    "label": "For the registers"
@@ -82,7 +103,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2027-01-02 12:00:00",
+ "modified": "2027-01-03 12:00:00",
  "modified_by": "Administrator",
  "module": "SaralPay",
  "name": "SaralPay Settings",
@@ -98,7 +119,6 @@
    "write": 1
   },
   {
-   "export": 1,
    "print": 1,
    "read": 1,
    "report": 1,

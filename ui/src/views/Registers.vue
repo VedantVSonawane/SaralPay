@@ -52,8 +52,12 @@ watch(
     <Button label="Print or save as PDF" :disabled="!page" @click="frame.contentWindow.print()" />
   </div>
   <p class="mb-3 text-sm text-slate-600">
-    These are the Central forms. Most small firms must use their State’s forms instead, so check which apply to you. Anything
-    not recorded is left blank to fill in by hand.
+    {{
+      store.state.firm.state
+        ? `These follow the ${store.state.firm.state} Wage Rules, 2026.`
+        : 'These are the national forms. Most small firms must use their State’s forms, so choose your State in Set up.'
+    }}
+    Anything not recorded is left blank to fill in by hand.
   </p>
   <p v-if="form === 'employees'" class="note note-check mb-3">
     This register has full Aadhaar, PAN and bank account numbers. Keep printed or saved copies private.

@@ -45,7 +45,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
       <main class="min-w-0 flex-1 p-4 md:p-6">
         <h1 class="mb-1 text-xl font-semibold text-[#0F172A]">{{ page }}</h1>
         <p class="mb-4 text-sm text-slate-600">
-          In development. The legal rules are not yet verified, so do not use this for real payroll.
+          In development. No accountant has checked the legal rules yet, so do not use this for real payroll.
         </p>
         <div v-if="store.error" role="alert" class="note note-fix mb-3 flex flex-wrap items-center gap-3">
           <span>{{ store.error }}</span>

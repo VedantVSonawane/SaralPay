@@ -20,10 +20,11 @@ def esic_covered(employee: Employee, monthly_wages: Decimal, period: Period) -> 
     return period.month not in (4, 10) and employee.esic_covered_at_period_start is True
 
 
-def employee_esic(wages: Decimal, paid_days: Decimal, period: Period) -> Line:
+def employee_esic(wages: Decimal, monthly_wages: Decimal, period: Period) -> Line:
+    """The low-wage test uses the full month's wages over 26 days, whatever was actually worked."""
     rule = rule_on("esic", period.start)
     rate, exempt = rule.amount("employee_rate"), rule.amount("exempt_daily_wage")
-    if paid_days > 0 and wages / paid_days <= exempt:
+    if monthly_wages / rule.values["daily_wage_divisor"] <= exempt:
         amount = ZERO
         why = f"Average daily wage is {inr(exempt)} or less, so only the employer contributes."
     else:

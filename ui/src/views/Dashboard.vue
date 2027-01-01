@@ -8,11 +8,7 @@ defineEmits(['go'])
 const downloading = ref(false)
 const totals = computed(() => result.value?.totals)
 const show = (key) => (totals.value ? inr(totals.value[key]) : '–')
-const due = computed(
-  () =>
-    result.value &&
-    new Date(result.value.due_date + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
-)
+const day = (date) => new Date(date + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
 const bank = computed(() => store.state.bank)
 async function download(get) {
   downloading.value = true
@@ -24,10 +20,14 @@ async function download(get) {
   downloading.value = false
 }
 
-const challans = reactive({ epf_challan: store.state.epf_challan, esic_challan: store.state.esic_challan })
+const challanFields = computed(() => [
+  ['epf_challan', 'EPF challan (TRRN)'], ['esic_challan', 'ESIC challan number'],
+  ...(store.state.firm.state ? [['pt_challan', 'Profession Tax challan'], ['lwf_challan', 'Labour Welfare Fund receipt']] : []),
+])
+const challans = reactive(Object.fromEntries(['epf_challan', 'esic_challan', 'pt_challan', 'lwf_challan'].map((f) => [f, store.state[f]])))
 async function saveChallans() {
   try {
-    await act('save_challans', { ...challans })
+    await act('save_challans', { challans: { ...challans } })
     toast.success('Challan numbers saved')
   } catch (error) {
     toast.error(error.message)
@@ -45,7 +45,7 @@ async function saveChallans() {
     <div class="card">
       <p class="text-sm text-slate-600">Deducted from employees</p>
       <p class="text-2xl font-bold">{{ show('deducted') }}</p>
-      <p class="text-xs text-slate-600">EPF, ESIC and advances</p>
+      <p class="text-xs text-slate-600">EPF, ESIC, State deductions and advances</p>
     </div>
     <div class="card">
       <p class="text-sm text-slate-600">Employer contributions</p>
@@ -62,7 +62,7 @@ async function saveChallans() {
   <section v-if="result" class="card">
     <h2 class="font-semibold">Payslips and filing files</h2>
     <p class="mb-3 text-sm text-slate-600">
-      One ZIP with payslips, the EPF ECR, the ESIC file and contribution totals. EPF and ESIC are due by {{ due }}.
+      One ZIP with payslips, the EPF ECR, the ESIC file and contribution totals.
     </p>
     <ul v-if="result.filing_problems.length" class="mb-3 space-y-2">
       <li v-for="problem in result.filing_problems" :key="problem" class="note note-fix">{{ problem }}</li>
@@ -73,6 +73,13 @@ async function saveChallans() {
     <p v-else-if="result.filing_problems.length" class="mt-2 text-sm text-red-700">
       A filing file with a problem is left out of the ZIP.
     </p>
+  </section>
+  <section v-if="result?.dues?.length" class="card mt-4">
+    <h2 class="mb-2 font-semibold">To pay to the government</h2>
+    <div v-for="d in result.dues" :key="d.name" class="flex justify-between gap-4 border-t border-[#E2E8F0] py-2 text-sm">
+      <div>{{ d.name }}<p class="text-xs text-slate-600">By {{ day(d.due) }}. {{ d.note }}</p></div>
+      <span class="num">{{ inr(d.total) }}</span>
+    </div>
   </section>
   <section v-if="result" class="card mt-4">
     <h2 class="font-semibold">Bank payment list</h2>
@@ -88,6 +95,10 @@ async function saveChallans() {
         <p class="font-medium">Not in the list. Add their bank details before approval, or pay them another way:</p>
         <p v-for="(u, i) in bank.unlisted" :key="i">{{ u.name }}, {{ inr(u.amount) }}: {{ u.reason }}</p>
       </div>
+      <p v-if="bank.changed.length" class="note note-check mb-3">
+        <strong>Check:</strong> bank details changed since the last paid month for {{ bank.changed.join(', ') }}. Ask each
+        person before you pay.
+      </p>
       <p v-for="check in bank.checks" :key="check" class="note note-check mb-3">{{ check }}</p>
       <Button
         v-if="isAdmin"
@@ -106,10 +117,9 @@ async function saveChallans() {
   </section>
   <section v-if="locked" class="card mt-4">
     <h2 class="mb-2 font-semibold">Challan numbers</h2>
-    <p class="mb-3 text-sm text-slate-600">Record these after paying on the EPFO and ESIC portals.</p>
+    <p class="mb-3 text-sm text-slate-600">Record these after paying on each government portal.</p>
     <div class="flex flex-wrap items-end gap-3">
-      <FormControl v-model="challans.epf_challan" label="EPF challan (TRRN)" />
-      <FormControl v-model="challans.esic_challan" label="ESIC challan number" />
+      <FormControl v-for="[key, label] in challanFields" :key="key" v-model="challans[key]" :label="label" />
       <Button label="Save numbers" @click="saveChallans" />
     </div>
   </section>

@@ -1,5 +1,6 @@
 """Money helpers. Amounts are Decimal rupees; binary floats are rejected."""
 
+from datetime import date
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, InvalidOperation
 
 PAISA = Decimal("0.01")
@@ -42,6 +43,10 @@ def inr(value: Decimal) -> str:
         head = head[:-2]
     text = ",".join([*groups, tail])
     return f"{sign}₹{text}" + ("" if paise == "00" else f".{paise}")
+
+
+def age_on(born: date, day: date) -> int:
+    return day.year - born.year - ((day.month, day.day) < (born.month, born.day))
 
 
 def percent(rate: Decimal) -> str:

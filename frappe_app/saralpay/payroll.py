@@ -40,6 +40,9 @@ def firm_payload() -> dict:
         "epf_registered": bool(firm.epf_registered),
         "esic_registered": bool(firm.esic_registered),
         "epf_rate": "0.10" if firm.epf_rate == "10" else "0.12",
+        "state": firm.state or "",
+        "pt_registered": bool(firm.pt_registered),
+        "lwf_registered": bool(firm.lwf_registered),
     }
 
 
@@ -105,6 +108,9 @@ def _employee(person) -> dict:
         "department": person.department or "",
         # Never the full number: this copy is kept with the approved pay run.
         "bank_account": f"XXXX{person.bank_last4}" if person.bank_last4 else "",
+        "gender": person.gender or "",
+        "pt_exempt": bool(person.pt_exempt),
+        "lwf_excluded": bool(person.lwf_excluded),
         "epf_member": bool(person.epf_member),
         "eps_member": bool(person.eps_member),
         "epf_on_actual_wages": bool(person.epf_on_actual_wages),
@@ -178,15 +184,22 @@ def approved_run(pay_run):
 
 
 def _accounts(employees: list[str]) -> dict[str, dict]:
+    """One query for everyone, because one for each person is slow in a large firm."""
+    if not employees:
+        return {}
     codes = dict(
         frappe.get_all("SaralPay Employee", {"name": ("in", employees)}, ["name", "ifsc"], as_list=True)
     )
+    stored = dict(
+        frappe.db.sql(
+            """select name, password from `__Auth`
+            where doctype = 'SaralPay Employee' and fieldname = 'bank_account' and encrypted = 1
+            and name in %(names)s""",
+            {"names": employees},
+        )
+    )
     return {
-        name: {
-            "number": get_decrypted_password("SaralPay Employee", name, "bank_account", raise_exception=False)
-            or "",
-            "ifsc": codes.get(name) or "",
-        }
+        name: {"number": decrypt(stored[name]) if stored.get(name) else "", "ifsc": codes.get(name) or ""}
         for name in employees
     }
 
@@ -195,18 +208,31 @@ def encrypted_accounts(employees: list[str]) -> str:
     return encrypt(json.dumps(_accounts(employees)))
 
 
-def payments(pay_run, result: dict) -> BankList | None:
+def payments(pay_run, result: dict, accounts: dict | None = None) -> BankList | None:
     """Uses the bank details locked at approval. None if they were not recorded then."""
-    if pay_run.status == "Draft":
-        accounts = _accounts([s["id"] for s in result["payslips"]])
-    elif pay_run.bank_details:
-        accounts = json.loads(decrypt(pay_run.bank_details))
-    else:
-        return None
-    return bank_list(
+    accounts = accounts or accounts_for(pay_run, result)
+    return accounts and bank_list(
         [(s["id"], s["name"], Decimal(s["net"])) for s in result["payslips"]],
         {name: BankAccount(**account) for name, account in accounts.items()},
     )
+
+
+def accounts_for(pay_run, result: dict) -> dict[str, dict] | None:
+    if pay_run.status == "Draft":
+        return _accounts([s["id"] for s in result["payslips"]])
+    return json.loads(decrypt(pay_run.bank_details)) if pay_run.bank_details else None
+
+
+def changed_accounts(pay_run, accounts: dict[str, dict]) -> set[str]:
+    """People whose bank details differ from the last paid month, a common sign of payroll fraud."""
+    last = frappe.db.get_value(
+        "SaralPay Pay Run",
+        {"status": "Paid", "month": ("<", pay_run.month), "bank_details": ("is", "set")},
+        "bank_details",
+        order_by="month desc",
+    )
+    before = json.loads(decrypt(last)) if last else {}
+    return {name for name, account in accounts.items() if name in before and before[name] != account}
 
 
 def apply_attendance(pay_run) -> dict[str, dict]:

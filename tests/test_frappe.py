@@ -102,7 +102,8 @@ def add_person(who, month, **fields):
     number = str(random.randint(10**9, 10**10 - 1))
     employee = {
         "employee_name": "Test Person",
-        "date_of_birth": "2015-01-01",
+        "gender": "Male",
+        "date_of_birth": "2039-01-01",  # under 65 in every month tested
         "joined_on": f"{month}-01",
         "left_on": f"{month}-28",
         "uan": f"10{number}",
@@ -216,7 +217,11 @@ def test_approve_lock_pay_and_history(owner, accountant, month):
     owner.refused("change_status", month=month, action="return_to_draft", version=state["version"])
     owner.refused("remove_employee", "approved pay run", employee=person, month=month)
 
-    state = accountant.ok("save_challans", month=month, epf_challan="TRRN1", esic_challan="C1")
+    state = accountant.ok(
+        "save_challans",
+        month=month,
+        challans={"epf_challan": "TRRN1", "esic_challan": "C1", "status": "Paid"},
+    )
     assert (state["epf_challan"], state["esic_challan"]) == ("TRRN1", "C1")
     assert [(e["who"], e["to"]) for e in state["history"]] == [
         ("Demo Owner", "Paid"),
@@ -342,3 +347,50 @@ def test_employee_register_is_admin_only_and_numbers_stay_private(owner, account
     html = owner.ok("register", form="employees", month=month)
     assert "234567890123" in html and "ABCDE1234F" in html
     assert "<td>Form</td>" in html and "<td>Person</td>" in html
+
+
+def test_maharashtra_deductions_and_dues(owner, accountant, month):
+    person = add_person(accountant, month, gender="")
+    prepare(accountant, month)
+    state = accountant.ok("get_state", month=month)
+    slip = next(s for s in state["result"]["payslips"] if s["id"] == person)
+    assert "PT_GENDER" in {w["code"] for w in slip["warnings"] if w["blocking"]}
+    owner.refused(
+        "change_status", "Fix the marked items", month=month, action="approve", version=state["version"]
+    )
+
+    state = accountant.ok("save_employee", employee={"id": person, "gender": "Male"}, month=month)
+    slip = next(s for s in state["result"]["payslips"] if s["id"] == person)
+    tax = next(x["amount"] for x in slip["deductions"] if x["code"] == "PT")
+    assert float(tax) == (300 if month.endswith("-02") else 200)
+    assert "Profession Tax" in {d["name"] for d in state["result"]["dues"]}
+
+
+def test_changed_bank_details_are_pointed_out(owner, accountant, month):
+    following = month_after(month)
+    person = add_person(
+        accountant, month, left_on=f"{following}-20", bank_account="11112222", ifsc="TEST0000001"
+    )
+    prepare(accountant, month)
+    version = owner.ok("get_state", month=month)["version"]
+    version = owner.ok("change_status", month=month, action="approve", version=version)["version"]
+    owner.ok("change_status", month=month, action="mark_paid", version=version)
+    assert owner.ok("get_state", month=following)["bank"]["changed"] == []
+    accountant.ok("save_employee", employee={"id": person, "bank_account": "99998888"}, month=following)
+    assert owner.ok("get_state", month=following)["bank"]["changed"] == ["Test Person"]
+
+
+def test_accountant_cannot_export_or_reach_secrets(accountant):
+    form = {"doctype": "SaralPay Employee", "file_format_type": "CSV", "fields": '["name"]', "title": "x"}
+    assert accountant.request("/api/method/frappe.desk.reportview.export_query", form)[0] == 403
+    employee = json.loads(accountant.request("/api/resource/SaralPay%20Employee")[1])["data"][0]["name"]
+    secret = {"doctype": "SaralPay Employee", "name": employee, "fieldname": "bank_account"}
+    assert accountant.request("/api/method/frappe.client.get_password", secret)[0] == 403
+    for path in ("Access%20Log", "Error%20Log", "System%20Settings/System%20Settings"):
+        assert accountant.request(f"/api/resource/{path}")[0] == 403
+
+
+def test_saving_needs_the_csrf_token(passwords):
+    person = Person("accountant@example.com", passwords["DEMO_ACCOUNTANT_PASSWORD"])
+    person.token = ""
+    assert person.call("save_entries", month="2026-10", entries={})[0] == 400

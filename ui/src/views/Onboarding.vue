@@ -8,6 +8,9 @@ const firm = reactive({
   ...store.state.firm,
   epf_registered: Boolean(store.state.firm.epf_registered),
   esic_registered: Boolean(store.state.firm.esic_registered),
+  pt_registered: Boolean(store.state.firm.pt_registered),
+  lwf_registered: Boolean(store.state.firm.lwf_registered),
+  state: store.state.firm.state || '',
 })
 const firmError = ref('')
 const person = ref(null)
@@ -33,11 +36,12 @@ const saveFirm = () => attempt('Firm details saved', () => act('save_firm', { fi
 
 const blank = {
   employee_name: '', epf_member: true, eps_member: true, epf_on_actual_wages: false, has_disability: false,
+  pt_exempt: false, lwf_excluded: false,
   esic_covered_at_period_start: 'Not recorded', bank_last4: '', esic_leaving_reason: '',
   gender: '', category: '', employment_type: '', pan_last4: '', aadhaar_last4: '',
 }
 const bankAgain = ref('')
-const checks = ['epf_member', 'eps_member', 'epf_on_actual_wages', 'has_disability']
+const checks = ['epf_member', 'eps_member', 'epf_on_actual_wages', 'has_disability', 'pt_exempt', 'lwf_excluded']
 function edit(existing) {
   person.value = { ...blank, ...existing, bank_account: '', pan: '', aadhaar: '' }
   for (const key of ['esic_leaving_reason', 'gender', 'category', 'employment_type']) person.value[key] ||= ''
@@ -76,8 +80,8 @@ const firmFields = [
   ['pan_tan', 'PAN or TAN of the employer'], ['lin', 'Labour Identification Number (LIN)'],
 ]
 const choices = (...values) => [{ label: 'Not recorded', value: '' }, ...values.map((v) => ({ label: v, value: v }))]
+const genders = choices('Female', 'Male', 'Transgender')
 const registerChoices = [
-  ['gender', 'Gender', choices('Female', 'Male', 'Transgender')],
   ['category', 'Skill category', choices('Highly Skilled', 'Skilled', 'Semi skilled', 'Unskilled')],
   ['employment_type', 'Type of employment', choices('Permanent', 'Temporary', 'Fixed Term', 'Trainee', 'Badli')],
 ]
@@ -109,9 +113,20 @@ const covered = [
           :options="[{ label: '12%', value: '12' }, { label: '10%', value: '10' }]"
           :disabled="!isAdmin"
         />
+        <FormControl
+          v-model="firm.state"
+          type="select"
+          label="State"
+          :options="[{ label: 'Not chosen: national rules only', value: '' }, { label: 'Maharashtra', value: 'Maharashtra' }]"
+          :disabled="!isAdmin"
+        />
         <FormControl v-for="[key, label] in firmFields" :key="key" v-model="firm[key]" :label="label" :disabled="!isAdmin" />
         <FormControl v-model="firm.epf_registered" type="checkbox" label="Registered for EPF" :disabled="!isAdmin" />
         <FormControl v-model="firm.esic_registered" type="checkbox" label="Registered for ESIC" :disabled="!isAdmin" />
+        <template v-if="firm.state">
+          <FormControl v-model="firm.pt_registered" type="checkbox" label="Registered for Profession Tax (PTRC)" :disabled="!isAdmin" />
+          <FormControl v-model="firm.lwf_registered" type="checkbox" label="Registered for the Labour Welfare Fund" :disabled="!isAdmin" />
+        </template>
       </div>
       <p v-if="firmError" role="alert" class="mt-3 text-sm text-red-700">{{ firmError }}</p>
       <Button v-if="isAdmin" class="mt-4" type="submit" label="Save firm details" :disabled="working" />
@@ -163,17 +178,30 @@ const covered = [
           label="Why they left, for ESIC"
           :options="leavingReasons"
         />
+        <FormControl v-model="person.gender" type="select" label="Gender" :options="genders" />
       </div>
       <h3 class="mb-2 mt-5 text-sm font-semibold">Monthly pay and advance</h3>
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <FormControl v-for="[key, label] in pay" :key="key" v-model="person[key]" :label="label" type="number" min="0" step="any" />
       </div>
-      <h3 class="mb-2 mt-5 text-sm font-semibold">EPF and ESIC</h3>
+      <h3 class="mb-2 mt-5 text-sm font-semibold">Contributions and taxes</h3>
       <div class="grid gap-3 sm:grid-cols-2">
         <FormControl v-model="person.epf_member" type="checkbox" label="EPF member" />
         <FormControl v-model="person.eps_member" type="checkbox" label="Pension (EPS) member" />
         <FormControl v-model="person.epf_on_actual_wages" type="checkbox" label="Contribute on full wages, above the ceiling" />
         <FormControl v-model="person.has_disability" type="checkbox" label="Person with disability (higher ESIC ceiling)" />
+        <template v-if="firm.state">
+          <FormControl
+            v-model="person.pt_exempt"
+            type="checkbox"
+            label="Exempt from Profession Tax, such as by a disability certificate"
+          />
+          <FormControl
+            v-model="person.lwf_excluded"
+            type="checkbox"
+            label="Not in the Labour Welfare Fund: manager, supervisor above ₹3,500, or apprentice"
+          />
+        </template>
         <FormControl v-model="person.esic_covered_at_period_start" type="select" label="Covered by ESIC on the last 1 April or 1 October?" :options="covered" />
       </div>
       <details class="mt-5">

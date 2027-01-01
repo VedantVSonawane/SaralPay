@@ -4,7 +4,7 @@ import json
 from datetime import date
 from decimal import Decimal
 
-from .filing import ESIC_LEAVING_REASONS, check_leaver, due_date, filing_problems
+from .filing import ESIC_LEAVING_REASONS, check_leaver, due_date, dues, filing_problems
 from .models import (
     Advance,
     Employee,
@@ -114,6 +114,10 @@ def run_to_dict(run: PayrollRun) -> dict:
         },
         "filing_problems": filing_problems(run),
         "due_date": due_date(run).isoformat(),
+        "dues": [
+            {"name": d["name"], "due": d["due"].isoformat(), "note": d["note"], "total": str(d["total"])}
+            for d in dues(run)
+        ],
         "rules": {
             rule.id: {"source": rule.source, "status": rule.status, "from": rule.effective_from.isoformat()}
             for family in load_rules().values()

@@ -16,7 +16,8 @@ const rule = (id) => (props.rules ?? result.value?.rules)?.[id]
       </div>
       <div v-for="id in line.rules" :key="id">
         <dt class="inline">Rule: </dt>
-        <dd class="inline">{{ rule(id)?.source }}<span v-if="rule(id)?.status !== 'verified'"> (not yet verified)</span></dd>
+        <dd class="inline">{{ rule(id)?.source }}
+          ({{ rule(id)?.status === 'checked' ? 'checked against official sources, not yet by an accountant' : 'not yet verified' }})</dd>
       </div>
     </dl>
   </div>

@@ -1,43 +1,83 @@
-# Rules to verify
+# Legal rules
 
-Every rule in `saralpay_engine/rules/india.json` is marked `unverified`. They came from the SRS, secondary
-articles and general knowledge, not from reading the gazette. Ask an accountant or check the official
-text, then change `status` to `verified` and record the document in `source`.
+Checked on 1 January 2027 by reading the sources below. **No accountant or lawyer has checked them**, so ask one
+before paying real people. Rules marked `checked` in `saralpay_engine/rules/` were compared with official text.
+Those marked `unverified` still rest partly on secondary sources.
 
-| Point | What the engine does | Confidence |
+## What the check changed
+
+| Point | Before | Now |
 | --- | --- | --- |
-| EPF ceiling | ₹15,000 to 16 Sep 2026, ₹25,000 from 17 Sep 2026 | Several secondary sources agree |
-| September 2026 | Applies each ceiling to the days it was in force | **Sources disagree.** Check EPFO's FAQ |
-| Joining or leaving in September 2026 | Weights the ceilings by days in service | **Assumption.** India Payroll treats some joiners differently |
-| EPS | 8.33% of capped wages; stops at 58 | Rate well supported |
-| EDLI, admin | 0.5% each on firm totals; admin minimum ₹500 | Secondary sources |
-| ESIC ceiling | ₹21,000, or ₹25,000 with a disability; coverage ignores overtime and unpaid leave | Ceiling well supported |
-| ESIC rounding | Each employee's share, and the employer's share on the firm total, round up | Matches one payroll vendor's guide; check on the portal |
-| ESIC low-wage exemption | No employee share at ₹176 a day or less | One secondary source |
-| ESIC contribution period | Coverage continues until 30 Sep or 31 Mar after a raise | **Check it still applies under the Code** |
-| 50% wage rule | Excess excluded pay counts for both EPF and ESIC, from 21 Nov 2025 | Check how the employer's PF share should count; it is left out of the total |
-| Deduction limit | Advance recovery stops when deductions reach 50% of wages | Check the Code on Wages, s.18 |
-| Bonus and arrears | On screen, statutory bonus is excluded pay and arrears count as wages | **Assumption** |
-| Overtime | 2 × wages ÷ 26 days ÷ 8 hours; treated as excluded pay | Firm setting; depends on the State |
+| 50% wage test | Left out the employer's PF share | Counts the employer's PF and pension share, so statutory wages are slightly higher when basic and DA are under half |
+| ESIC low-wage exemption | Divided the month's wages by paid days | Divides the full month's wages by 26 |
+| 50% deduction limit | Measured against statutory wages | Also counts HRA, conveyance and overtime, as the Code's second proviso to s.2(y) says; bonus does not count |
+| September 2026 EPF split | Our reading | Confirmed: EPFO's own FAQ gives the same method and amounts |
 
-## File formats
+## National rules
 
-| Point | What the files do | Confidence |
+| Point | What SaralPay does | Basis |
 | --- | --- | --- |
-| Wage slip | Follows Form V, rule 52, Wages (Central) Rules, 2026 (G.S.R. 343(E), 8 May 2026); bank account shows only the last 4 digits | Read from the gazette. **State rules may need a different form** |
-| Registers | Forms I, IV and IX, rule 51, Wages (Central) Rules, 2026 (G.S.R. 343(E), 8 May 2026), kept for five years after the last entry. In Form IV the gazette numbers both Net Payment and Date of Payment as (28), and so do we | Read from the gazette. **Most small firms need their State's forms** |
+| EPF ceiling | ₹15,000 to 16 Sep 2026, ₹25,000 from 17 Sep 2026, each applied to its days in September | [EPFO FAQ][epfo], [PIB][pib] |
+| EPF rates | Employee 12%, EPS 8.33%, EDLI 0.5%, admin 0.5% with a ₹500 minimum | [EPFO FAQ][epfo] |
+| EPF or EPS membership that begins on 17 Sep 2026 | **Not handled.** Work out that person's September by hand | [EPFO FAQ][epfo], Q7 |
+| 10% EPF rate | For firms allowed to use it | Not checked |
+| 50% wage test | From 21 Nov 2025, excluded pay above half of the total counts as wages. Overtime, statutory bonus and the employer's PF share are in the total | Code on Wages, s.2(y); [Ministry FAQ, March][faqmar]; [October][faqoct] |
+| ESIC rates | Employee 0.75%, employer 3.25%, rounded up to the next rupee | Social Security (Central) Rules, 2026, rule 19 |
+| ESIC employer rounding | Once, on the firm's total | **Unclear.** The rule can be read as rounding for each person. Compare with the portal's challan |
+| ESIC ceiling | ₹21,000, or ₹25,000 with a disability | S.O. 6339(E), 20 Nov 2026, from secondary sources |
+| ESIC low-wage exemption | No employee share at ₹176 a day or less | S.O. 6338(E), from secondary sources |
+| ESIC contribution periods | April to September, October to March | ESI (General) Regulations, 2026, from secondary sources |
+| Overtime | Twice statutory wages ÷ 26 ÷ 8 | Rate read in the rules. Using statutory wages as the base is an **assumption** |
+| Deduction limit | Advance recovery stops when deductions reach 50% | Code on Wages, s.18 |
+| Bonus and arrears | Statutory bonus is excluded pay; arrears count as wages in the month paid | **Assumption** for arrears |
+
+## Maharashtra
+
+| Point | What SaralPay does | Basis |
+| --- | --- | --- |
+| Profession Tax, men | Nil to ₹7,500; ₹175 to ₹10,000; then ₹200, and ₹300 in February | [Official schedule][pt] |
+| Profession Tax, women | Nil to ₹25,000; then ₹200, and ₹300 in February | [Official schedule][pt] |
+| Gender missing | Approval waits if it would change the tax. For a transgender employee the men's rate is used with a warning, because the law names only men and women | **Assumption** |
+| Pay for Profession Tax | Pay actually earned, with overtime and arrears, without bonus or reimbursements | Bonus is excluded by s.2(h). Including overtime is an **assumption** |
+| Exempt people | Age 65 by month end is automatic. A tick in Set up covers the rest, such as a person with a benchmark disability, or a parent of a child with one, who has a certificate | s.27A, from a secondary source |
+| Profession Tax due date | 15th of the next month | Rule 11, as amended on 28 Feb 2026, from a secondary source |
+| Firms allowed to file once a year | Reminder only. **Sources disagree** on the tax limit for this | Check on mahagst.gov.in |
+| The employer's own Profession Tax (PTEC) | **Not included** | |
+| Labour Welfare Fund | ₹25 from each employee and ₹75 from the firm, in June and December, for everyone on the register on the last day | [Maharashtra Act 25 of 2024][lwf] |
+| Who is left out | A tick in Set up, for managers, supervisors paid above ₹3,500 and apprentices | s.2(2), from a secondary source |
+| Which firms | A warning from 5 people | Secondary source; depends on the kind of firm |
+| Labour Welfare Fund due date | 14 July and 14 January ("before the 15th") | s.6BB, from a secondary source |
+| Registers | Forms I, IV and IX, kept for five years | [Maharashtra Wage Rules, 2026][mh], rule 40 |
+| Wage slip | Form V | [Maharashtra Wage Rules, 2026][mh], rule 41 |
+
+Profession Tax and the Labour Welfare Fund start in April 2023 and March 2024 in our data. Earlier months are refused.
+TDS, minimum wages, gratuity and bonus eligibility are not calculated or checked.
+
+## Files and registers
+
+| Point | What SaralPay does | Confidence |
+| --- | --- | --- |
 | Form IV allowances earned | Include bonus, arrears and reimbursements, listed in a note, so that the totals agree with net pay | **Assumption** |
+| Form IV "Others" | Profession Tax and the Labour Welfare Fund, listed in a note | **Assumption** |
 | Form IV date of payment | The day the pay run was marked paid | **Assumption** |
 | Form IV and IX days worked | Present 1, half day 0.5; paid leave, weekly offs and holidays 0 | **Assumption** |
 | Half day | The other half is unpaid | **Assumption** |
-| ECR columns | UAN, name, gross, EPF, EPS and EDLI wages, EPF share, EPS share, difference, NCP days, refund of advances, separated by `#~#` | Two secondary sources agree; EPFO's own file was not available |
+| Wage slip bank account | Only the last 4 digits | Our choice, for privacy |
+| ECR columns | UAN, name, gross, EPF, EPS and EDLI wages, EPF share, EPS share, difference, NCP days, refund of advances, separated by `#~#` | Two secondary sources agree |
 | ECR gross wages | All pay except reimbursements | **Assumption** |
-| ECR NCP days | Unpaid days while in service; a half day is rounded down; days before joining are left out | **Assumption.** India Payroll counts days before joining |
-| ESIC columns | Six text columns in an .xls file, days rounded up | One detailed source. **Compare the headings with the portal's own template** |
-| ESIC wages | Whole rupees, so our totals match what the portal calculates | **Assumption** |
-| ESIC leavers | Reported the month after leaving, with 0 days, a reason code and the last working day | One detailed source |
+| ECR NCP days | Unpaid days while in service; a half day is rounded down; days before joining are left out | **Assumption** |
+| ESIC columns | Six text columns in an .xls file, days rounded up | One secondary source. **Compare with the portal's own template** |
+| ESIC wages | Whole rupees | **Assumption** |
+| ESIC leavers | Reported the month after leaving, with 0 days, a reason code and the last working day | One secondary source |
 | ESIC leaver covered or not | From last month's approved pay run; if there is none, anyone with an ESIC number | **Assumption** |
-| Bank details | IFSC must look like `ABCD0123456`; account numbers 6 to 20 letters and digits. Neither is checked with the bank | IFSC pattern is standard; the length is an **assumption** |
-| Due date | 15th of the next month for both | Secondary sources |
+| Bank details | IFSC must look like `ABCD0123456`; account numbers 6 to 20 letters and digits. Neither is checked with the bank | The length is an **assumption** |
 
-Try each file on the real portal, and compare the challan with `contributions-*.txt`, before relying on it.
+No file has been tried on a real portal. Compare each challan with `contributions-*.txt` before relying on it.
+
+[epfo]: https://pmvbry-cdn.epfindia.gov.in/wp-content/uploads/2026/09/EPFO_Wage_Ceiling_FAQs.pdf
+[pib]: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2314111
+[faqmar]: https://labour.maharashtra.gov.in/sites/default/files/2026-04/faqs-on-labour-codes-dated-16-03-2026.pdf
+[faqoct]: https://www.labour.gov.in/static/uploads/2026/11/da640b1558a315e81e22ce5ac12f463f.pdf
+[mh]: https://labour.maharashtra.gov.in/sites/default/files/2026-11/maharashtra-wage-rules-2026-final.pdf
+[pt]: https://www.mahagst.gov.in/public/uploads/menufiles/PT%20Rate%20Schedule%20updated%20upto%2031.03.2025%20%281%29%20%281%29.pdf
+[lwf]: https://www.ramco.com/hubfs/Maharashtra-labour-welfare-fund-amendment-act-2024.pdf

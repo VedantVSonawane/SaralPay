@@ -35,7 +35,7 @@ watch(
 <template>
   <div class="grid items-start gap-4 lg:grid-cols-2">
     <div class="card space-y-3">
-      <p class="text-sm text-slate-600">Try a monthly salary for a full month, {{ store.month }}. This does not change any employee.</p>
+      <p class="text-sm text-slate-600">Try a monthly salary for a full month, {{ store.month }}. This does not change any employee.<template v-if="store.state.firm.state"> Profession Tax uses the rate for men.</template></p>
       <FormControl v-for="[key, label] in parts" :key="key" v-model="pay[key]" type="number" min="0" step="any" :label="`${label} (₹)`" />
     </div>
     <div class="card">

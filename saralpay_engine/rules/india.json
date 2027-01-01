@@ -3,8 +3,8 @@
     {
       "id": "wages-2025-11-21",
       "effective_from": "2025-11-21",
-      "status": "unverified",
-      "source": "Code on Wages, 2019, s.2(y) and s.18(3)",
+      "status": "checked",
+      "source": "Code on Wages, 2019, s.2(y) and s.18; Labour Ministry FAQs of 16 March and 25 October 2026",
       "excluded_limit": "0.50",
       "deduction_limit": "0.50"
     }
@@ -13,10 +13,13 @@
     {
       "id": "epf-2014-09-01",
       "effective_from": "2014-09-01",
-      "status": "unverified",
-      "source": "EPF wage ceiling of Rs 15,000, in force until 16 September 2026",
+      "status": "checked",
+      "source": "Ceiling of Rs 15,000 until 16 September 2026; EPFO FAQ on the wage ceiling, September 2026",
       "ceiling": "15000",
-      "allowed_rates": ["0.12", "0.10"],
+      "allowed_rates": [
+        "0.12",
+        "0.10"
+      ],
       "eps_rate": "0.0833",
       "eps_end_age": 58,
       "edli_rate": "0.005",
@@ -27,10 +30,13 @@
     {
       "id": "epf-2026-09-17",
       "effective_from": "2026-09-17",
-      "status": "unverified",
-      "source": "S.O. 5109(E), 17 September 2026",
+      "status": "checked",
+      "source": "S.O. 5109(E), 17 September 2026, as explained in EPFO FAQ on the wage ceiling, September 2026",
       "ceiling": "25000",
-      "allowed_rates": ["0.12", "0.10"],
+      "allowed_rates": [
+        "0.12",
+        "0.10"
+      ],
       "eps_rate": "0.0833",
       "eps_end_age": 58,
       "edli_rate": "0.005",
@@ -44,13 +50,14 @@
       "id": "esic-2019-07-01",
       "effective_from": "2019-07-01",
       "status": "unverified",
-      "source": "ESI rates from 1 July 2019; ceiling re-notified by S.O. 6339(E), 20 November 2026",
+      "source": "Rates: Social Security (Central) Rules, 2026, rule 19. Ceiling: S.O. 6339(E), 20 November 2026",
       "ceiling": "21000",
       "ceiling_disability": "25000",
       "employee_rate": "0.0075",
       "employer_rate": "0.0325",
       "exempt_daily_wage": "176",
-      "min_headcount": 10
+      "min_headcount": 10,
+      "daily_wage_divisor": 26
     }
   ]
 }

@@ -4,13 +4,14 @@ From the SRS week plan and the pitch deck roadmap.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 1a | Dated rules, payroll engine, explanations, warnings, tests (FR4, FR5, FR6; the calculations in FR3 and FR13) | Built; rules need verification |
+| 1a | Dated rules, payroll engine, explanations, warnings, tests (FR4, FR5, FR6; the calculations in FR3 and FR13) | Built; rules checked by us against official sources, not by an accountant |
 | 1b | Frappe and MariaDB in Docker; employee, attendance and payroll records; sign-in and roles (FR1, FR2, FR3) | Built, on Frappe only. See the first decision below |
 | 2 | Screens from the prototype; draft to approved to paid, locking and audit log (FR9, FR14) | Built |
 | 3 | Payslips, EPF ECR and ESIC files, due dates and challan numbers (FR7, FR15); bank payment list | Built; files not yet tried on the portals |
-| 4a | Daily attendance; employee, wage and attendance registers in the Central forms (FR2, FR8) | Built |
-| 4b | One State's registers, security checks, demo | Needs a State chosen |
-| Later | PT, LWF, TDS, final settlement (FR17); more States; languages; employee self-service | Not started |
+| 4a | Daily attendance; employee, wage and attendance registers (FR2, FR8) | Built |
+| 4b | Maharashtra: Profession Tax, Labour Welfare Fund, registers and wage slip; [rule check](rules.md); [security check](security.md); [demo](demo.md) | Built |
+| Next | An accountant's check of the rules; trying the files on the portals; HTTPS hosting | Needs your team |
+| Later | TDS and final settlement (rest of FR17); annual returns; employee import; more States; languages; employee self-service | Not started |
 
 ## Left out of the connected screens
 
@@ -33,6 +34,7 @@ contractors, TDS, CTC split and claiming a reimbursement with a receipt.
   reason, because paid is final and the ESIC file could not be corrected afterwards.
 - Attendance is one short mark a day, typed or pasted from Excel. Unpaid days come from it for anyone with marks;
   days not marked count as paid, and the Pay run page says how many there are.
+- Maharashtra is the first State. Without a State, SaralPay uses only the national rules and forms.
 - Registers never show invented data. What SaralPay does not record is left blank to fill in by hand.
 - Aadhaar and PAN are optional and encrypted. Only an admin can open the employee register, which shows them in full.
 - The engine is separate from Frappe, so it can be tested quickly and a failed run saves nothing.

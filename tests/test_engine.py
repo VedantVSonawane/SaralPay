@@ -136,19 +136,45 @@ def test_unpaid_leave_does_not_bring_someone_into_esic():
 
 
 def test_low_daily_wage_has_no_employee_esic():
-    result = slip(person("5456"))  # 5456/31 = 176
+    result = slip(person("4576"))  # 4576/26 = 176
     assert amount(result, "ESIC_EE") == 0
-    assert result.esic_wages == 5456
-    assert amount(slip(person("5487")), "ESIC_EE") == 42  # 177 a day; 41.1525
+    assert result.esic_wages == 4576
+    assert amount(slip(person("4602")), "ESIC_EE") == 35  # 177 a day; 34.515
+    # The full month's rate is used, so unpaid leave does not change the answer
+    assert amount(slip(person("4602"), unpaid_days="15"), "ESIC_EE") > 0
 
 
 @pytest.mark.parametrize(
     "basic,hra,wages", [("15000", "15000", 15000), ("14999", "15001", 15000), ("9000", "21000", 15000)]
 )
 def test_excluded_pay_above_half_counts_as_wages(basic, hra, wages):
-    result = slip(person(basic, hra))
+    result = slip(person(basic, hra, epf_member=False))
     assert result.statutory_wages.amount == wages
     assert ("WAGE_STRUCTURE" in codes(result)) == (D(basic) < 15000)
+
+
+def test_employer_pf_share_counts_in_the_half_test():
+    # The share is 12% of wages and half of it is added: W = 15000 + 0.06W = 15957.45, in whole-rupee shares
+    result = slip(person("15000", "15000"))
+    assert result.statutory_wages.amount == D("15957.50")
+    assert amount(result, "EPF_EE") == 1915
+    assert result.statutory_wages.base == 30000  # the ECR's gross leaves the share out
+    assert "₹1,915" in result.statutory_wages.why
+    assert not slip(person("20000", "15000")).warnings  # 15000 + 2400 is under half of 37400
+
+
+def test_epfo_faq_example_for_september():
+    # EPFO's FAQ, Q7, scenario C: ₹20,000 a month, in EPF, EPS and EDLI throughout
+    result = slip(person("20000"), SEP)
+    assert (amount(result, "EPF_EE"), amount(result, "EPS_ER"), amount(result, "EPF_ER")) == (2080, 1444, 636)
+
+
+def test_deduction_limit_counts_hra_but_not_bonus():
+    firm = Firm("F", 25, epf_registered=False, esic_registered=False)
+    advance = (Advance("Advance", "50000", "50000"),)
+    bonus = (PayItem("Statutory bonus", "5000", "excluded"),)
+    result = slip(person("20000", "10000"), firm=firm, advances=advance, extras=bonus)
+    assert amount(result, "ADVANCE") == 15000
 
 
 def test_reimbursement_is_paid_but_is_not_wages():
@@ -237,9 +263,10 @@ def test_sample_payroll():
     asha, ravi, imran = run.payslips
     assert asha.net == 20000 - 2080 - 150 - 1000
     assert ravi.net == 42000 - 2360
-    # Basic 5800 + HRA 11600 + overtime 9000/208*2*4 = 346.15; half of 17746.15 is wages
-    assert imran.statutory_wages.amount == D("8873.08")
-    assert imran.net == D("17746.15") - 1065 - 67
+    # Full month: 6000 + (12000 + PF 1149 - 6000)/2 = 9574.50, the overtime base: 9574.50/208*2*4 = 368.25
+    # Basic 5800 + HRA 11600 + 368.25 = 17768.25; with PF of 1134, half of 18902.25 is wages
+    assert imran.statutory_wages.amount == D("9451.13")
+    assert imran.net == D("17768.25") - 1134 - 71
     assert "Imran Shaikh" in render(run)
 
 

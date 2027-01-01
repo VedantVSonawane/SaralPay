@@ -1,0 +1,27 @@
+{
+  "mh_profession_tax": [
+    {
+      "id": "mh-pt-2023-04-01",
+      "effective_from": "2023-04-01",
+      "status": "checked",
+      "source": "Maharashtra Profession Tax Act, 1975, Schedule I (as on 31 March 2025, mahagst.gov.in), s.2(h) and s.27A",
+      "men": [["7500", "175"], ["10000", "200"]],
+      "women": [["25000", "200"]],
+      "top_rate": "200",
+      "february": "300",
+      "exempt_age": 65
+    }
+  ],
+  "mh_labour_welfare": [
+    {
+      "id": "mh-lwf-2024-03-18",
+      "effective_from": "2024-03-18",
+      "status": "checked",
+      "source": "Maharashtra Labour Welfare Fund Act, s.6BB, as amended by Maharashtra Act 25 of 2024",
+      "employee": "25",
+      "employer": "75",
+      "months": [6, 12],
+      "min_headcount": 5
+    }
+  ]
+}

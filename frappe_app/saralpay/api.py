@@ -10,10 +10,12 @@ from frappe import _
 from frappe.utils import getdate, nowdate
 
 from saralpay.payroll import (
+    accounts_for,
     apply_attendance,
     approved_run,
     attendance_days,
     calculate,
+    changed_accounts,
     employees_in,
     esic_leavers,
     firm_payload,
@@ -27,7 +29,8 @@ from saralpay.saralpay.doctype.saralpay_pay_run.saralpay_pay_run import ENTRY_FI
 
 ROLES = ("SaralPay Admin", "SaralPay Accountant")
 FIRM_FIELDS = ("firm_name", "address", "headcount", "epf_registered", "esic_registered", "epf_rate",
-               "employer_name", "owner_name", "pan_tan", "lin")  # fmt: skip
+               "employer_name", "owner_name", "pan_tan", "lin", "state", "pt_registered", "lwf_registered")  # fmt: skip
+CHALLANS = ("epf_challan", "esic_challan", "pt_challan", "lwf_challan")
 SECRETS = {"bank_account": "bank_last4", "pan": "pan_last4", "aadhaar": "aadhaar_last4"}
 EMPLOYEE_FIELDS = (
     "employee_name", "designation", "family_name", "date_of_birth", "joined_on", "left_on",
@@ -35,7 +38,7 @@ EMPLOYEE_FIELDS = (
     "uan",
     "ifsc",
     "esic_leaving_reason", "esic_number", "epf_member", "eps_member", "epf_on_actual_wages", "has_disability",
-    "esic_covered_at_period_start",
+    "esic_covered_at_period_start", "pt_exempt", "lwf_excluded",
     "department", "surname", "gender", "place_of_birth", "nationality", "education", "category", "employment_type",
     "posting", "promotion", "mobile", "bank_name", "service_book", "identification_mark", "nominee",
     "family_details", "present_address", "permanent_address", "remarks",
@@ -54,6 +57,14 @@ def _month(month: str) -> str:
     if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", str(month)):
         frappe.throw(_("Choose a wage month."))
     return month
+
+
+def _log_access(what: str, month: str):
+    """Record who took out personal data. Saved at once, because downloads do not otherwise write."""
+    log = frappe.new_doc("Access Log")
+    log.update({"user": frappe.session.user, "method": what, "reference_document": month})
+    log.db_insert()
+    frappe.db.commit()
 
 
 def _run(month: str, lock: bool = False):
@@ -76,10 +87,13 @@ def _person(record) -> dict:
     }
 
 
-def _state(month: str) -> dict:
+def _state(month: str, worked_out: tuple[dict, dict] | None = None) -> dict:
+    """worked_out is a draft's result and attendance, if the caller has just calculated them."""
     run = _run(month)
     error, result, attendance = "", None, {}
-    if run.status == "Draft":
+    if run.status == "Draft" and worked_out:
+        result, attendance = worked_out
+    elif run.status == "Draft":
         try:
             attendance = apply_attendance(run)
             result = calculate(run_payload(run))
@@ -96,8 +110,7 @@ def _state(month: str) -> dict:
         "month": month,
         "status": run.status,
         "version": str(run.modified or ""),
-        "epf_challan": run.epf_challan or "",
-        "esic_challan": run.esic_challan or "",
+        **{f: run.get(f) or "" for f in CHALLANS},
         "entries": {
             row.employee: {
                 **{f: row.get(f) for f in ENTRY_FIELDS[1:]},
@@ -123,8 +136,11 @@ def _state(month: str) -> dict:
 
 def _bank(run, result: dict) -> dict | None:
     """Totals only. Full account numbers leave the server only in the admin's bank file."""
-    listed = payments(run, result)
+    accounts = accounts_for(run, result)
+    listed = payments(run, result, accounts)
+    changed = changed_accounts(run, accounts) if accounts else set()
     return listed and {
+        "changed": [s["name"] for s in result["payslips"] if s["id"] in changed],
         "count": len(listed.payments),
         "total": str(listed.total),
         "unlisted": [{"name": u.name, "amount": str(u.amount), "reason": u.reason} for u in listed.unlisted],
@@ -165,7 +181,7 @@ def get_state(month: str) -> dict:
 def save_firm(firm: dict, month: str) -> dict:
     _check()
     doc = frappe.get_doc("SaralPay Settings")
-    doc.update({f: firm.get(f) for f in FIRM_FIELDS})
+    doc.update({f: firm[f] for f in FIRM_FIELDS if f in firm})
     doc.save()
     return _state(_month(month))
 
@@ -220,10 +236,10 @@ def save_entries(month: str, entries: dict, version: str = "") -> dict:
         if employee in allowed and any(values.values()):
             rows.append({"employee": employee, **values})
     run.set("entries", rows)
-    apply_attendance(run)
-    calculate(run_payload(run))
+    attendance = apply_attendance(run)
+    result = calculate(run_payload(run))
     run.save()
-    return _state(month)
+    return _state(month, (result, attendance))
 
 
 @frappe.whitelist(methods=["POST"])
@@ -246,12 +262,12 @@ def change_status(month: str, action: str, version: str = "") -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def save_challans(month: str, epf_challan: str = "", esic_challan: str = "") -> dict:
+def save_challans(month: str, challans: dict) -> dict:
     _check()
     run = _run(month, lock=True)
     if run.status == "Draft":
         frappe.throw(_("Approve the pay run before recording challan numbers."))
-    run.update({"epf_challan": epf_challan.strip(), "esic_challan": esic_challan.strip()})
+    run.update({f: str(challans.get(f) or "").strip() for f in CHALLANS})
     run.save()
     return _state(month)
 
@@ -298,6 +314,7 @@ def files(month: str):
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for path, content in contents.items():
             archive.writestr(path, content)
+    _log_access("SaralPay payslips and filing files", month)
     frappe.local.response.filename = f"saralpay-{month}.zip"
     frappe.local.response.filecontent = buffer.getvalue()
     frappe.local.response.type = "download"
@@ -318,6 +335,7 @@ def bank_file(month: str):
         frappe.throw(_("This pay run was approved before SaralPay made bank payment lists."))
     if not listed.payments:
         frappe.throw(_("No one in this pay run can be paid by bank transfer."))
+    _log_access("SaralPay bank payment list", month)
     frappe.local.response.filename = f"bank-payments-{month}.xls"
     frappe.local.response.filecontent = bank_xls(listed, Period(**period(month)))
     frappe.local.response.type = "download"
@@ -325,7 +343,7 @@ def bank_file(month: str):
 
 @frappe.whitelist()
 def register(form: str, month: str) -> str:
-    """A register in the Central form, as a page to print."""
+    """A register in the national form or the chosen State's, as a page to print."""
     from saralpay_engine import registers
 
     _check()
@@ -336,12 +354,14 @@ def register(form: str, month: str) -> str:
         settings.owner_name or "",
         settings.pan_tan or "",
         settings.lin or "",
+        settings.state or "",
     )
     if form == "employees":
         frappe.only_for("SaralPay Admin")  # has full Aadhaar, PAN and bank account numbers
         people = frappe.get_all("SaralPay Employee", fields=["*"], order_by="name")
         if not people:
             frappe.throw(_("Add employees first."))
+        _log_access("SaralPay employee register", _month(month))
         return registers.employee_register_html(firm, [register_record(p) for p in people])
     pay_run = _run(month)
     if form == "attendance":

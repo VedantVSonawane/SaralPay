@@ -1,4 +1,4 @@
-"""Statutory rules are dated records in rules/india.json, never constants in code."""
+"""Statutory rules are dated records in the rules folder, never constants in code."""
 
 import json
 from dataclasses import dataclass
@@ -26,7 +26,9 @@ class Rule:
 
 @cache
 def load_rules() -> dict[str, tuple[Rule, ...]]:
-    raw = json.loads(files(__package__).joinpath("rules/india.json").read_text(encoding="utf-8"))
+    raw = {}
+    for name in ("india", "maharashtra"):
+        raw |= json.loads(files(__package__).joinpath(f"rules/{name}.json").read_text(encoding="utf-8"))
     meta = ("id", "effective_from", "source", "status")
     return {
         family: tuple(

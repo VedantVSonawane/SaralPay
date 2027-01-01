@@ -3,8 +3,13 @@
 Open-source payroll for small Indian firms that explains every rupee. See `SRS_SaralPay.docx` for the
 requirements and [docs/phases.md](docs/phases.md) for what is built.
 
-This is a student project in development. The statutory rules are **not yet verified** against the
-gazette, so do not use it for real payroll or filing. See [docs/rules.md](docs/rules.md).
+Built first for Maharashtra: EPF, ESIC, Profession Tax, the Labour Welfare Fund, and the State's registers and wage
+slip.
+
+This is a student project in development. We checked the rules against official sources where we could, but no
+accountant has, and no filing file has been tried on a portal. Do not use it for real payroll yet. See
+[docs/rules.md](docs/rules.md) and [docs/security.md](docs/security.md). To show it to someone, follow
+[docs/demo.md](docs/demo.md).
 
 ## Start SaralPay
 
@@ -36,7 +41,8 @@ Back up with `docker compose exec web bench --site payroll backup`. The backup s
 copy it out, and bank account numbers in it can only be read with the `encryption_key` from the site's
 `site_config.json`, so keep both.
 
-SaralPay is reachable only from this computer. Before anyone else uses it, put HTTPS in front.
+SaralPay is reachable only from this computer. Before anyone else uses it, put HTTPS in front and read
+[docs/security.md](docs/security.md).
 
 ## Run it from the command line
 
@@ -44,14 +50,14 @@ Needs Python 3.12 or later, but not Docker.
 
     python -m venv .venv
     .venv\Scripts\pip install -e ".[dev]"
-    .venv\Scripts\python -m saralpay_engine sample/october-2026.json --out output/october
+    .venv\Scripts\python -m saralpay_engine sample/december-2026.json --out output/december
 
 The output folder must be new or empty. It gets:
 
 - `payslips/`: one wage slip per employee. Open it in a browser and print to save a PDF.
-- `epf-ecr-2026-10.txt`: for the EPFO portal
-- `esic-2026-10.xls`: for the ESIC portal
-- `contributions-2026-10.txt`: totals and the due date, to compare with the challans
+- `epf-ecr-2026-12.txt`: for the EPFO portal
+- `esic-2026-12.xls`: for the ESIC portal
+- `contributions-2026-12.txt`: totals and due dates, to compare with the challans
 
 A filing file with a problem is not written, and every problem is listed. To see that, run
 `sample/september-2026.json`, where one UAN is missing.
@@ -70,7 +76,7 @@ runs, so use it only on a demo you are happy to reset:
 ## Layout
 
 - `saralpay_engine/`: pure calculations, with no database or web code, so a Frappe app can call it
-- `saralpay_engine/rules/india.json`: dated rates and ceilings
+- `saralpay_engine/rules/`: dated rates and ceilings, national and for Maharashtra
 - `frappe_app/`: the Frappe app: saved records, roles, locking and the calls the screens use
 - `ui/`: Vue screens using Frappe UI. They calculate nothing themselves
 - `deploy/`: Docker image, services and setup script

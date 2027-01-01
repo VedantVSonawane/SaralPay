@@ -6,6 +6,7 @@ app_email = "team@example.com"
 app_license = "gpl-3.0"
 
 home_page = "saralpay"
+after_install = "saralpay.install.secure_sign_in"
 add_to_apps_screen = [
     {
         "name": "saralpay",

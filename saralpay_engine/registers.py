@@ -1,7 +1,9 @@
-"""Registers in the Central forms: Form I, Form IV and Form IX, rule 51, Wages (Central) Rules, 2026.
+"""Employee, wage and attendance registers: Form I, Form IV and Form IX.
 
-Fields and numbers follow the gazette, G.S.R. 343(E), 8 May 2026. Anything not recorded is left blank to be
-filled in by hand, never guessed. Most small firms need their State's forms instead.
+The national and Maharashtra forms share the same fields. They differ in the rule cited and, in Form IV, in the
+numbers after Net Payment. Read from the gazettes: Wages (Central) Rules, 2026, rule 51 (8 May 2026), and
+Maharashtra Wage Rules, 2026, rule 40 (5 November 2026). Anything not recorded is left blank to be filled in by
+hand, never guessed.
 """
 
 from collections.abc import Mapping, Sequence
@@ -10,7 +12,7 @@ from datetime import date
 from html import escape
 
 from .attendance import MARKS, Day, summarise
-from .models import Head, PayrollRun, Payslip
+from .models import MAHARASHTRA, Head, PayrollRun, Payslip
 from .money import ZERO
 
 STYLE = """
@@ -28,6 +30,20 @@ tr{break-inside:avoid}thead{display:table-header-group}th{background:none}}
 """
 
 
+RULES = {
+    "": {
+        "FORM I": "(See clause (i) of sub-rule (1) of rule 51)",
+        "FORM IV": "(See clause (ii) of sub-rule (1) of rule 51)",
+        "FORM IX": "(See clause (iii) of sub-rule (1) of rule 51)",
+    },
+    MAHARASHTRA: {
+        "FORM I": "(See rule 40(1)(i))",
+        "FORM IV": "(See rule 17 and rule 40(1)(ii))",
+        "FORM IX": "(See rule 40(1)(iii))",
+    },
+}
+
+
 @dataclass(frozen=True)
 class Establishment:
     name: str
@@ -35,6 +51,7 @@ class Establishment:
     owner: str = ""
     pan_tan: str = ""
     lin: str = ""
+    state: str = ""
 
 
 # Form I, fields 1 to 36 in order, with the key used in each person's record
@@ -90,7 +107,11 @@ def _page(title: str, body: str, orientation: str) -> str:
 """
 
 
-def _head(form: str, clause: str, title: str, firm: Establishment, pan: bool = True) -> str:
+def _serial(firm: Establishment) -> str:
+    return "Sr. No." if firm.state == MAHARASHTRA else "Sl. No."
+
+
+def _head(form: str, title: str, firm: Establishment, pan: bool = True) -> str:
     rows = [
         ("Name of the Establishment", firm.name),
         ("Name of the Employer", firm.employer),
@@ -100,7 +121,7 @@ def _head(form: str, clause: str, title: str, firm: Establishment, pan: bool = T
     ]
     cells = "".join(f'<tr><th scope="row">{k}</th><td>{escape(v)}</td></tr>' for k, v in rows)
     return (
-        f'<h1>{form}</h1><p class="rule">(See clause ({clause}) of sub-rule (1) of rule 51)</p>'
+        f'<h1>{form}</h1><p class="rule">{RULES[firm.state][form]}</p>'
         f'<h1>{title}</h1><table class="firm">{cells}</table>'
     )
 
@@ -123,7 +144,7 @@ def employee_register_html(firm: Establishment, people: Sequence[Mapping]) -> st
             for i, (label, key) in enumerate(EMPLOYEE_FIELDS, 1)
         )
         pages.append(
-            f"<section>{_head('FORM I', 'i', 'EMPLOYEE REGISTER', firm)}"
+            f"<section>{_head('FORM I', 'EMPLOYEE REGISTER', firm)}"
             f'<table><colgroup><col style="width:5%"><col style="width:40%"><col></colgroup>{rows}</table>'
             "<p>* (Highly Skilled/Skilled/Semi skilled/Unskilled)<br>"
             "** (Permanent/Temporary/Fixed Term/Trainee/Badli)</p></section>"
@@ -154,6 +175,7 @@ def wage_row(slip: Payslip) -> dict:
         "advance": advance,
         "others": slip.total_deductions - epf - esic - advance,
         "extras": extras,
+        "other_lines": [x for x in slip.deductions if x.code not in ("EPF_EE", "ESIC_EE", "ADVANCE")],
     }
 
 
@@ -184,6 +206,8 @@ def wage_register_html(
 ) -> str:
     """Form IV. Attendance is by employee ID; someone without it has days worked left blank."""
     first, second, third, notes = [], [], [], []
+    # The national form numbers both Net Payment and Date of Payment as 28. Maharashtra corrected this.
+    after = 29 if firm.state == MAHARASHTRA else 28
     period = run.period
     for number, slip in enumerate(run.payslips, 1):
         person, row = slip.employee, wage_row(slip)
@@ -201,11 +225,14 @@ def wage_register_html(
              row["advance"], "", "", slip.total_deductions, row["others"], slip.net]
         )  # fmt: skip
         third.append([*who, f"{paid_on:%d/%m/%Y}" if paid_on else "", "", "", "", "", ""])
+        if row["other_lines"]:
+            listed = ", ".join(f"{x.label} {x.amount:,}" for x in row["other_lines"])
+            notes.append(f"<li>{escape(person.name)}: others (27) are {escape(listed)}.</li>")
         if row["extras"]:
             listed = ", ".join(f"{x.label} {x.amount:,}" for x in row["extras"])
             notes.append(f"<li>{escape(person.name)}: allowances earned (15) include {escape(listed)}.</li>")
     who = [
-        ("Sl. No.", "1"),
+        (_serial(firm), "1"),
         ("Sr. No. in Employee Register/ Employee Code", "2"),
         ("Name of the employee", "3"),
     ]
@@ -231,17 +258,17 @@ def wage_register_html(
         ),
         _table(
             "",
-            [*who, ("Date of Payment", "28"), ("Receipt by employee/Bank transaction ID", "29"),
-             ("Nature of acts and omissions for which fine imposed with date", "30"),
-             ("Amount of fine imposed", "31"),
-             ("Damage or loss caused to the employer by neglect or default of the employee", "32"),
-             ("Signature of Employer/Employer Representative*", "33")],
+            [*who, ("Date of Payment", str(after)), ("Receipt by employee/Bank transaction ID", str(after + 1)),
+             ("Nature of acts and omissions for which fine imposed with date", str(after + 2)),
+             ("Amount of fine imposed", str(after + 3)),
+             ("Damage or loss caused to the employer by neglect or default of the employee", str(after + 4)),
+             ("Signature of Employer/Employer Representative*", str(after + 5))],
             third,
         ),
     ]  # fmt: skip
     title = "REGISTER OF WAGES, OVERTIME, ADVANCES, FINES AND DEDUCTIONS FOR DAMAGE AND LOSS"
     body = (
-        _head("FORM-IV", "ii", title, firm)
+        _head("FORM IV", title, firm)
         + "".join(parts)
         + "<p>*Note: Required in case register is maintained physically.</p>"
         + "<p>Blank columns are not recorded in SaralPay. Fill in any fines, damages, income tax, society or"
@@ -284,7 +311,7 @@ def attendance_register_html(
             + "".join(
                 f"<th>{h}<br>({i})</th>"
                 for i, h in enumerate(
-                    ("Sl. No.", "Employee Code", "Name", "Designation", "Shift",
+                    (_serial(firm), "Employee Code", "Name", "Designation", "Shift",
                      "Place of work/Section/Department"), 1)
             )
             + "</tr><tr>"
@@ -302,7 +329,7 @@ def attendance_register_html(
         )  # fmt: skip
     key = ", ".join(f"{mark} = {meaning}" for mark, (meaning, *_) in MARKS.items())
     body = (
-        _head("Form IX", "iii", "ATTENDANCE REGISTER CUM MUSTER ROLL", firm, pan=False)
+        _head("FORM IX", "ATTENDANCE REGISTER CUM MUSTER ROLL", firm, pan=False)
         + f"<p><strong>For the Month of {period.start:%B %Y}</strong>"
         + (' <span class="draft">Draft: attendance can still change</span>' if draft else "")
         + f"</p><p>{key}.</p>"

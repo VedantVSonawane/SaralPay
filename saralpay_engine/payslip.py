@@ -1,12 +1,12 @@
-"""Wage slip in the order of Form V, Wages (Central) Rules, 2026, with each amount explained.
+"""Wage slip in the order of Form V, with each amount explained.
 
-Form V is the Central form. Most small firms follow their State's rules instead.
+The national and Maharashtra forms have the same fields and differ only in the rule cited.
 """
 
 from datetime import date
 from html import escape
 
-from .models import Head, Line, PayrollRun, Payslip
+from .models import MAHARASHTRA, Head, Line, PayrollRun, Payslip
 from .money import ZERO, inr
 
 STYLE = """
@@ -53,10 +53,15 @@ def payslip_html(run: PayrollRun, slip: Payslip, issued_on: date) -> str:
         return sum((x.amount for x in (*slip.earnings, *slip.deductions) if x.code == code), ZERO)
 
     pf, esi = paid("EPF_EE"), paid("ESIC_EE")
+    rule = (
+        "Form V, rule 41, Maharashtra Wage Rules, 2026"
+        if run.firm.state == MAHARASHTRA
+        else "Form V, rule 52, Wages (Central) Rules, 2026"
+    )
     form = "".join(
         (
             _row("1. Name of employee", person.name),
-            _row("2. Father's or spouse's name", person.father_or_spouse_name),
+            _row("2. Father's, mother's or spouse's name", person.father_or_spouse_name),
             _row("3. Designation", person.designation),
             _row("4. UAN", person.uan),
             _row("5. Bank account number", _mask(person.bank_account)),
@@ -90,5 +95,5 @@ def payslip_html(run: PayrollRun, slip: Payslip, issued_on: date) -> str:
 <title>Wage slip, {escape(person.name)}, {period.start:%B %Y}</title><style>{STYLE}</style></head>
 <body><main><header><div><h1>{escape(run.firm.name)}</h1><p>{escape(run.firm.address)}</p></div>
 <div class="right"><h1>Wage slip</h1><p>{period.start:%B %Y}</p><p>Issued {issued_on:%d %b %Y}</p></div></header>
-<table>{form}</table>{sections}</main></body></html>
+<table>{form}</table>{sections}<p class="why">{rule}</p></main></body></html>
 """

@@ -8,6 +8,9 @@ from enum import StrEnum
 
 from .money import ZERO, dec
 
+MAHARASHTRA = "Maharashtra"
+STATES = ("", MAHARASHTRA)  # "" means no State rules, only the national ones
+
 
 class Treatment(StrEnum):
     """How a pay component counts under the Code on Wages definition."""
@@ -68,6 +71,7 @@ class Employee:
     designation: str = ""
     department: str = ""
     bank_account: str = field(default="", repr=False)
+    gender: str = field(default="", repr=False)  # Profession Tax depends on it
     epf_member: bool = True
     eps_member: bool = True
     epf_on_actual_wages: bool = False
@@ -75,6 +79,8 @@ class Employee:
     # Was this person covered when the current ESIC contribution period began
     # (1 April or 1 October)? None means not recorded.
     esic_covered_at_period_start: bool | None = None
+    pt_exempt: bool = False  # such as a disability certificate; 65 and over is worked out
+    lwf_excluded: bool = False  # managers, supervisors above Rs 3,500 and apprentices
 
 
 @dataclass(frozen=True)
@@ -103,6 +109,9 @@ class Firm:
     epf_registered: bool = True
     esic_registered: bool = True
     epf_rate: Decimal = Decimal("0.12")
+    state: str = ""
+    pt_registered: bool = False
+    lwf_registered: bool = False
     # Overtime basis varies by State and by firm, so it is a setting.
     overtime_days_per_month: int = 26
     overtime_hours_per_day: int = 8
@@ -111,6 +120,8 @@ class Firm:
     def __post_init__(self):
         for key in ("epf_rate", "overtime_multiplier"):
             object.__setattr__(self, key, dec(getattr(self, key)))
+        if self.state not in STATES:
+            raise ValueError(f"No rules are recorded for the State {self.state!r}")
         if self.overtime_days_per_month <= 0 or self.overtime_hours_per_day <= 0:
             raise ValueError("Overtime days and hours must be above zero")
 
