@@ -20,7 +20,6 @@ SaralPay now has the technical basics. These are what still stand between it and
 
 | What | Why |
 | --- | --- |
-| Employee import from Excel or CSV | Typing 50 people by hand leads to mistakes |
 | Deleting records after the legal period | SaralPay keeps everything for ever |
 | A correction after a pay run is paid | Paid is final, so mistakes are fixed by hand in the next month |
 | Salary revision history | Only the current salary is kept, although past pay runs keep their own figures |
@@ -34,6 +33,6 @@ filing straight to the portals.
 
 ## Done
 
-Accounts with sign-up, approval and invitations; codes by email at sign-in; roles and locked pay runs; daily backups with a
+Employee import from Excel or CSV; accounts with sign-up, approval and invitations; codes by email at sign-in; roles and locked pay runs; daily backups with a
 tested restore; a health check; an error log; automatic checks on GitHub; weekly update proposals; a
 [runbook](runbook.md); and load, speed and accessibility tests, listed in the [security check](security.md).

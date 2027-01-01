@@ -1,6 +1,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { Button, FormControl, toast } from 'frappe-ui'
+import ImportEmployees from './ImportEmployees.vue'
 import { leavingReasons } from '../reasons'
 import { act, inr, isAdmin, store } from '../store'
 
@@ -19,6 +20,7 @@ const person = ref(null)
 const error = ref('')
 const form = ref(null)
 const working = ref(false)
+const importing = ref(false)
 
 async function attempt(message, work, errorRef) {
   working.value = true
@@ -156,10 +158,14 @@ const covered = [
       <Button v-if="isAdmin" class="mt-4" type="submit" label="Save firm details" :disabled="working" />
     </form>
 
+    <ImportEmployees v-if="importing" @close="importing = false" />
     <section class="card">
       <div class="mb-2 flex items-center justify-between gap-3">
         <h2 class="font-semibold">Employees</h2>
-        <Button label="Add employee" @click="edit()" />
+        <div class="flex flex-wrap gap-2">
+          <Button label="Import from Excel or CSV" @click="importing = true" />
+          <Button label="Add employee" @click="edit()" />
+        </div>
       </div>
       <p class="mb-2 text-sm text-slate-600">Changes do not affect pay runs that are already approved or paid.</p>
       <p v-if="listError" role="alert" class="note note-fix mb-2">{{ listError }}</p>

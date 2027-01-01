@@ -44,6 +44,12 @@ Run the script again after changing any code. Your data is kept. From the `deplo
 A backup is made every day in `BACKUP_DIR`. [docs/runbook.md](docs/runbook.md) shows how to test and restore one, and what
 to do when something breaks.
 
+### Add your employees
+
+On **Set up**, choose **Import from Excel or CSV** and download the template. Only a name and basic pay are needed for each
+person. Every mistake is shown with its row number, and nothing is saved until the whole file is right. An import adds up to
+500 new people and never changes anyone already there. The file has personal details, so delete it afterwards.
+
 ### Accounts and email
 
 Admins invite people on the **People** page, or approve those who signed up themselves. Everyone with access enters a code

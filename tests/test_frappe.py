@@ -4,6 +4,7 @@ Uses far-off months and its own employees, and leaves them behind, so run it onl
     $env:SARALPAY_URL = "http://127.0.0.1:8200"; python -m pytest tests/test_frappe.py
 """
 
+import base64
 import io
 import json
 import os
@@ -11,6 +12,7 @@ import random
 import re
 import time
 import zipfile
+from datetime import datetime
 from http.cookiejar import CookieJar
 from pathlib import Path
 from urllib.error import HTTPError
@@ -643,3 +645,100 @@ def test_wrong_code_is_refused(passwords):
     first = json.loads(person.request("/api/method/login", details)[1])
     assert person.request("/api/method/login", {"otp": "000000", "tmp_id": first["tmp_id"]})[0] == 401
     assert person.request("/api/method/saralpay.api.get_state?month=2026-12")[0] == 403
+
+
+def import_file(who, method, name, content, month):
+    data = {"name": name, "content": base64.b64encode(content).decode(), "month": month}
+    status, body = who.request(f"/api/method/saralpay.imports.{method}", data)
+    return status, json.loads(body)
+
+
+def csv_file(*lines):
+    return "\n".join(lines).encode()
+
+
+def test_import_shows_every_mistake_and_saves_nothing(accountant, month):
+    before = len(accountant.ok("get_state", month=month)["employees"])
+    content = csv_file(
+        "Name,Basic Salary,DOJ,UAN,Gender,IFSC,Bank Account,Shoe size",
+        f"Right Person {month},20000,01/02/2024,,F,,,7",
+        "No Pay,,31/02/2024,123,x,,1.00012E+11,8",
+        "Bad Branch,15000,,,,WRONG,,9",
+        f"right person {month},9000,,,,,,9",
+        ",5000,,,,,,",
+        "Imran Shaikh,6000,,,,,,",
+    )
+    status, body = import_file(accountant, "check", "people.csv", content, month)
+    assert status == 200, body
+    answer = body["message"]
+    right, no_pay, branch, twin, nameless, known = [" ".join(r["problems"]) for r in answer["rows"]]
+    assert right == "" and answer["rows"][0]["joined_on"] == "2024-02-01"  # day first
+    for words in (
+        "Basic is missing",
+        "Joined on must be a date",
+        "12 digits",
+        "Female, Male",
+        "digits are lost",
+    ):
+        assert words in no_pay
+    assert "IFSC" in branch and "same person as row 2" in twin
+    assert nameless == "Full name is missing." and "Already in SaralPay" in known
+    assert answer["ignored"] == ["Shoe size"] and answer["wrong"] == 5
+
+    status, body = import_file(accountant, "save", "people.csv", content, month)
+    assert status == 417 and "Nobody was added" in str(body)
+    assert len(accountant.ok("get_state", month=month)["employees"]) == before
+
+
+def test_import_from_the_template(accountant, month):
+    openpyxl = pytest.importorskip("openpyxl")
+    status, empty = accountant.request("/api/method/saralpay.imports.template?month=")
+    assert status == 200
+    book = openpyxl.load_workbook(io.BytesIO(empty))
+    sheet = book["Employees"]
+    column = {cell.value: cell.column for cell in sheet[1]}
+    number = str(random.randint(10**9, 10**10 - 1))
+    person = {
+        "Full name": f"Template Person {number}", "Basic": "₹ 1,20,000.50", "HRA": 5000, "UAN": int("10" + number),
+        "Joined on": datetime(int(month[:4]), int(month[5:]), 1), "Last working day": f"28/{month[5:]}/{month[:4]}",
+        "Bank account number": "000123456789", "IFSC": "test0000001", "PAN": "abcpe1234f", "EPF member": "no",
+        "Taxable pay this tax year not in SaralPay": 100000,
+    }  # fmt: skip
+    for heading, value in person.items():
+        sheet.cell(2, column[heading], value)
+    saved = io.BytesIO()
+    book.save(saved)
+    status, body = import_file(accountant, "check", "people.xlsx", saved.getvalue(), month)
+    assert status == 200 and body["message"]["wrong"] == 0, body
+    status, body = import_file(accountant, "save", "people.xlsx", saved.getvalue(), month)
+    assert status == 200, body
+    added = next(p for p in body["message"]["employees"] if p["employee_name"] == person["Full name"])
+    assert (added["basic"], added["uan"], added["ifsc"]) == (120000.5, "10" + number, "TEST0000001")
+    assert (added["bank_last4"], added["pan_last4"]) == ("6789", "234F")
+    assert (added["epf_member"], added["eps_member"], added["outside_salary"]) == (0, 1, 100000)
+    again = import_file(accountant, "check", "people.xlsx", saved.getvalue(), month)[1]["message"]
+    assert "Already in SaralPay" in again["rows"][0]["problems"][0]
+
+    # A formula that Excel never worked out, and a number too long for Excel
+    sheet.cell(2, column["Basic"], "=1+1")
+    sheet.cell(2, column["Bank account number"], 1234567890123456789)
+    saved = io.BytesIO()
+    book.save(saved)
+    problems = import_file(accountant, "check", "people.xlsx", saved.getvalue(), month)[1]["message"]["rows"][
+        0
+    ]
+    assert "Excel error" in str(problems) and "too long for an Excel number" in str(problems)
+
+
+def test_import_refuses_other_files(owner, month):
+    for name, content, text in (
+        ("people.xls", b"x", "save an older"),
+        ("people.xlsx", b"not excel", "cannot be read"),
+        ("people.csv", b"Name,Town\nA,B", "missing: basic"),
+        ("people.csv", b"Name,Basic,Employee name\nA,1,B", "two columns"),
+        ("people.csv", b"Name,Basic", "no employees"),
+        ("people.csv", b"Name,Basic\n" + b"A,1\n" * 501, "more than 500"),
+    ):
+        status, body = import_file(owner, "check", name, content, month)
+        assert status == 417 and text in str(body).lower(), (name, body)
+    assert import_file(Person(), "check", "people.csv", b"Name,Basic\nA,1", month)[0] == 403
