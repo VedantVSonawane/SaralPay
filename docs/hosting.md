@@ -37,7 +37,7 @@ You need a domain name, a yearly cost. Then either:
 ## Steps, once your team has chosen
 
 1. Create the server and point the domain at it. Open only ports 80, 443 and SSH, with SSH keys and no password.
-2. Set `LOAD_DEMO=0`, `SITE_URL=https://your-domain` and real mail settings in `deploy/.env`.
+2. Keep `SAMPLE_DATA=0`, and set `SITE_URL=https://your-domain` and real mail settings in `deploy/.env`.
 3. Start SaralPay and Caddy, and check that the sign-in cookie is marked Secure.
 4. Sign in as `Administrator`, and invite the owner from the People page.
 5. Send backups to a second place, test a restore, and point an uptime monitor at the health address.

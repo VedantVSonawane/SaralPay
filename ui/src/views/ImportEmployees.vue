@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Button, toast } from 'frappe-ui'
+import { Button } from 'frappe-ui'
+import { toast } from '../motion/toast'
 import { call, downloadTemplate } from '../api'
 import { act, inr, store } from '../store'
 
@@ -56,7 +57,7 @@ async function save() {
 <template>
   <section class="card" aria-labelledby="import-title">
     <h2 id="import-title" class="mb-1 font-semibold">Import employees</h2>
-    <p class="mb-3 text-sm text-slate-600">
+    <p class="mb-3 text-sm text-muted">
       Use the template, or your own Excel (.xlsx) or CSV file with headings in the first row. Only a name and basic pay are
       needed. You see every mistake before anything is saved. This adds new people; it does not change anyone already here.
       Income tax columns are for {{ store.state.tax_year }}.
@@ -81,17 +82,17 @@ async function save() {
       </p>
       <div class="mt-3 max-h-96 overflow-auto" tabindex="0" role="region" aria-label="Employees in the file">
         <table class="w-full text-left text-sm">
-          <thead class="sticky top-0 bg-white text-slate-600">
+          <thead class="sticky top-0 bg-panel text-muted">
             <tr><th class="py-2 pr-3 font-medium">Row</th><th class="pr-3 font-medium">Name</th><th class="pr-3 font-medium">Joined on</th><th class="pr-3 text-right font-medium">Pay a month</th><th class="font-medium">Result</th></tr>
           </thead>
           <tbody>
-            <tr v-for="r in rows" :key="r.row" class="border-t border-[#E2E8F0] align-top">
+            <tr v-for="r in rows" :key="r.row" class="border-t border-line align-top">
               <td class="py-2 pr-3">{{ r.row }}</td>
-              <td class="py-2 pr-3">{{ r.name || 'No name' }}<div class="text-xs text-slate-600">{{ r.designation }}</div></td>
+              <td class="py-2 pr-3">{{ r.name || 'No name' }}<div class="text-xs text-muted">{{ r.designation }}</div></td>
               <td class="whitespace-nowrap py-2 pr-3">{{ r.joined_on ? new Date(r.joined_on + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '–' }}</td>
               <td class="num py-2 pr-3">{{ inr(r.pay) }}</td>
               <td class="min-w-48 py-2">
-                <p v-for="p in r.problems" :key="p" class="text-red-700">{{ p }}</p>
+                <p v-for="p in r.problems" :key="p" class="text-bad">{{ p }}</p>
                 <p v-for="n in r.notes" :key="n" class="text-amber-800">Check: {{ n }}</p>
                 <span v-if="!r.problems.length && !r.notes.length" class="text-green-800">Ready</span>
               </td>

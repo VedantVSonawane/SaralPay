@@ -32,7 +32,7 @@ from saralpay.payroll import (
     salary,
     year_of,
 )
-from saralpay.people import waiting
+from saralpay.people import email_off, emails_failed, plain, waiting
 from saralpay.saralpay.doctype.saralpay_pay_run.saralpay_pay_run import ENTRY_FIELDS
 from saralpay_engine.models import Period
 from saralpay_engine.tds import quarter, statement_due
@@ -144,7 +144,7 @@ def _state(month: str, worked_out: tuple[dict, dict] | None = None) -> dict:
         "bank": _bank(run, result) if result else None,
         "error": error,
         "user": {
-            "name": frappe.utils.get_fullname(),
+            "name": plain(frappe.utils.get_fullname()),
             "email": frappe.session.user,
             "is_admin": "SaralPay Admin" in frappe.get_roles(),
         },
@@ -187,7 +187,7 @@ def history(name: str) -> list[dict]:
             if field == "status":
                 events.append(
                     {
-                        "who": frappe.utils.get_fullname(row.owner),
+                        "who": plain(frappe.utils.get_fullname(row.owner)),
                         "when": str(row.creation)[:16],
                         "from": old,
                         "to": new,
@@ -230,7 +230,13 @@ def _system() -> dict:
             hours = int((time.time() - int(file.read())) // 3600)
     except (OSError, ValueError):
         hours = None
-    return {"errors": frappe.db.count("Error Log", recent), "backup_hours": hours, "waiting": waiting()}
+    return {
+        "errors": frappe.db.count("Error Log", recent),
+        "backup_hours": hours,
+        "waiting": waiting(),
+        "email_off": email_off(),
+        "emails_failed": emails_failed(),
+    }
 
 
 @frappe.whitelist()

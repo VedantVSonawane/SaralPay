@@ -42,9 +42,9 @@ PY
       --db-root-username root --db-root-password "$DB_ROOT_PASSWORD" \
       --admin-password "$ADMIN_PASSWORD" --install-app saralpay --set-default
     bench --site payroll enable-scheduler
+    [[ ${SAMPLE_DATA:-0} == 1 ]] && bench --site payroll execute saralpay.sample_data.load
     touch sites/payroll/.set-up
   fi
-  [[ ${LOAD_DEMO:-0} == 1 ]] && bench --site payroll execute saralpay.demo.load
   echo "SaralPay is set up"
   exit 0
 fi

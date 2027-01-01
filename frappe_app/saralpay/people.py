@@ -1,18 +1,61 @@
 """Who can sign in: sign-up, the admin's People page and each person's own profile."""
 
+import html
+import re
+
 import frappe
 import frappe.twofactor
 from frappe import _
 from frappe.core.doctype.user import user as frappe_user
 from frappe.rate_limiter import rate_limit
 from frappe.sessions import clear_sessions
-from frappe.utils import escape_html, get_url, validate_email_address
+from frappe.utils import add_to_date, get_url, now_datetime, validate_email_address
+from frappe.website.utils import is_signup_disabled
 
 ACCESS = {"Admin": "SaralPay Admin", "Accountant": "SaralPay Accountant"}
 
 
+def email_off() -> bool:
+    """True while every email goes to the test inbox instead of a real mailbox."""
+    return frappe.conf.mail_server in (None, "", "inbox")
+
+
+def emails_failed() -> int:
+    week = add_to_date(now_datetime(), days=-7)
+    return frappe.db.count("Email Queue", {"status": "Error", "creation": (">", week)})
+
+
+def welcome_subject() -> str:
+    return _("Set your SaralPay password")
+
+
 def _admin():
     frappe.only_for(ACCESS["Admin"])
+
+
+def plain(name: str) -> str:
+    """Frappe saves O'Brien as O&#39;Brien. The screens escape names themselves."""
+    return html.unescape(name or "")
+
+
+def _clean_name(name: str) -> str:
+    name = plain(name).strip()
+    if not name or len(name) > 100 or re.search(r"[<>]", name):
+        frappe.throw(_("Enter a name of up to 100 characters, without < or >."))
+    return name
+
+
+def _create(email: str, name: str, role: str = ""):
+    """Frappe emails the new person a link to set a password."""
+    user = frappe.new_doc("User")
+    user.update({"email": email, "first_name": _clean_name(name), "send_welcome_email": 1})
+    if role:
+        user.append("roles", {"role": role})
+    else:
+        user.user_type = "Website User"
+    user.flags.ignore_permissions = True
+    user.insert()
+    return user
 
 
 def _access(roles) -> str:
@@ -27,7 +70,7 @@ def _accounts() -> list[dict]:
     return [
         {
             "id": user.name,
-            "name": user.full_name,
+            "name": plain(user.full_name),
             "email": user.email,
             "enabled": bool(user.enabled),
             "access": _access(roles.get(user.name, ())),
@@ -71,10 +114,22 @@ def _email(user, subject: str, message: str):
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=10, seconds=60 * 60)
 def sign_up(email: str, full_name: str, redirect_to: str = "") -> tuple[int, str]:
-    """Frappe's sign-up, but without saying whether an email address already has an account."""
-    code, message = frappe_user.sign_up(email, full_name, "")  # Frappe drops the port from other redirects
-    if code == 2:  # the email could not be sent
-        return code, message
+    """Replaces Frappe's sign-up. Never says whether an email address already has an account."""
+    if is_signup_disabled():
+        frappe.throw(_("Sign-up is turned off. Ask an admin at your firm to invite you."))
+    email = email.strip().lower()
+    if not validate_email_address(email):
+        frappe.throw(_("Enter a valid email address."))
+    _clean_name(full_name)
+    if not frappe.db.exists("User", email):
+        if frappe.db.get_creation_count("User", 60) >= frappe.utils.cint(
+            frappe.get_system_settings("max_signups_allowed_per_hour") or 20
+        ):
+            frappe.throw(_("Too many people signed up in the past hour. Try again later."))
+        if not _create(email, full_name).flags.email_sent:
+            return 2, _("Your account is made, but the email could not be sent. Ask an admin at your firm.")
+    if email_off():
+        return 1, _("SaralPay cannot send real email yet. Ask the person who runs it for your password link.")
     return 1, _("Check your email for a link to set your password. If you already have an account, sign in.")
 
 
@@ -88,15 +143,22 @@ def accounts() -> list[dict]:
 def invite(email: str, full_name: str, access: str) -> list[dict]:
     _admin()
     email = email.strip().lower()
-    if not validate_email_address(email) or not full_name.strip() or access not in ACCESS:
-        frappe.throw(_("Enter a name, a valid email address and what they can do."))
+    if not validate_email_address(email) or access not in ACCESS:
+        frappe.throw(_("Enter a valid email address and what they can do."))
     if frappe.db.exists("User", email):
         frappe.throw(_("That email address already has an account. Find it in the list."))
-    user = frappe.new_doc("User")
-    user.update({"email": email, "first_name": escape_html(full_name.strip()), "send_welcome_email": 1})
-    user.append("roles", {"role": ACCESS[access]})
-    user.flags.ignore_permissions = True
-    user.insert()  # Frappe emails them a link to set a password
+    _create(email, full_name, ACCESS[access])
+    return _accounts()
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=60 * 60, ip_based=False, user_based=True)
+def send_link(user: str) -> list[dict]:
+    """Send the link to set a password again. The earlier link stops working."""
+    doc = _other_account(user)
+    if not doc.enabled or doc.last_password_reset_date or doc.last_login:
+        frappe.throw(_("They have already set a password. They can use Forgot password on the sign-in page."))
+    doc.send_welcome_mail_to_user()
     return _accounts()
 
 
@@ -135,7 +197,7 @@ def profile() -> dict:
     frappe.only_for(tuple(ACCESS.values()))
     user = frappe.get_doc("User", frappe.session.user)
     return {
-        "name": user.full_name,
+        "name": plain(user.full_name),
         "email": user.email,
         "access": _access(frappe.get_roles()),
         "two_step": bool(frappe.twofactor.two_factor_is_enabled(user.name)),
@@ -146,10 +208,9 @@ def profile() -> dict:
 @frappe.whitelist(methods=["POST"])
 def save_name(name: str) -> dict:
     frappe.only_for(tuple(ACCESS.values()))
-    if not name.strip() or len(name) > 100:
-        frappe.throw(_("Enter your name."))
+    name = _clean_name(name)
     user = frappe.get_doc("User", frappe.session.user)
-    user.update({"first_name": escape_html(name.strip()), "middle_name": "", "last_name": ""})
+    user.update({"first_name": name, "middle_name": "", "last_name": ""})
     user.save(ignore_permissions=True)
     return profile()
 

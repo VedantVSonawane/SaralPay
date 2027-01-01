@@ -2,7 +2,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { FormControl } from 'frappe-ui'
 import { call } from '../api'
-import { inr, store } from '../store'
+import RollingNumber from '../motion/RollingNumber.vue'
+import { inr, monthName, store } from '../store'
 import ExplainLines from './ExplainLines.vue'
 
 const pay = reactive({ basic: '12000', da: '', hra: '14000', special: '4000' })
@@ -35,15 +36,15 @@ watch(
 <template>
   <div class="grid items-start gap-4 lg:grid-cols-2">
     <div class="card space-y-3">
-      <p class="text-sm text-slate-600">Try a monthly salary for a full month, {{ store.month }}. This does not change any employee.<template v-if="store.state.firm.state"> Profession Tax uses the rate for men.</template><template v-if="store.state.firm.deduct_tds"> Income tax assumes twelve equal months in the default regime.</template></p>
+      <p class="text-sm text-muted">Try a monthly salary for a full month, {{ monthName(store.month) }}. This does not change any employee.<template v-if="store.state.firm.state"> Profession Tax uses the rate for men.</template><template v-if="store.state.firm.deduct_tds"> Income tax assumes twelve equal months in the default regime.</template></p>
       <FormControl v-for="[key, label] in parts" :key="key" v-model="pay[key]" type="number" min="0" step="any" :label="`${label} (₹)`" />
     </div>
     <div class="card">
-      <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
+      <p v-if="error" role="alert" class="text-sm text-bad">{{ error }}</p>
       <template v-else-if="slip">
         <p v-if="warning" class="note note-check mb-3">{{ warning.message }}</p>
-        <div class="mb-3 flex justify-between border-b border-[#E2E8F0] pb-3 text-lg font-semibold">
-          <span>Take-home pay</span><span>{{ inr(slip.net) }}</span>
+        <div class="mb-3 flex justify-between border-b border-line pb-3 text-lg font-semibold">
+          <span>Take-home pay</span><RollingNumber :value="inr(slip.net)" name="take-home" />
         </div>
         <ExplainLines :rules="rules" :lines="[slip.wages, ...slip.deductions, ...slip.employer]" />
       </template>

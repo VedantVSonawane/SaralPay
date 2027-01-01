@@ -78,6 +78,7 @@ jobs:
         run: |
           while IFS= read -r line; do
             case $line in
+              SAMPLE_DATA=*) echo SAMPLE_DATA=1 ;;
               *_PASSWORD=) echo "$line$(openssl rand -hex 18)" ;;
               *) echo "$line" ;;
             esac

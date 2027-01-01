@@ -69,13 +69,13 @@ watch(
 
   <div v-if="!person" class="card">
     No one leaves in this month. To settle someone’s pay, edit them in
-    <button class="underline underline-offset-4" @click="$emit('go', 'Set up')">Set up</button>, enter their last working day, then
+    <button class="link" @click="$emit('go', 'Set up')">Set up</button>, enter their last working day, then
     choose that month here.
   </div>
   <template v-else-if="entry">
     <section class="card mb-3">
       <h2 class="font-semibold">{{ person.employee_name }}, last day {{ day(person.left_on) }}</h2>
-      <p class="mb-3 text-sm text-slate-600">
+      <p class="mb-3 text-sm text-muted">
         The settlement is part of this month’s pay run. Enter unpaid days or other amounts on the Pay run page.
       </p>
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -84,18 +84,18 @@ watch(
         <FormControl v-model="entry.settled_amount" type="number" min="0" step="any" label="Already paid (₹)" :disabled="locked" />
         <FormControl v-model="entry.settled_on" type="date" label="Paid on" :disabled="locked" />
       </div>
-      <p class="mt-2 text-sm text-slate-600">
+      <p class="mt-2 text-sm text-muted">
         If you pay before the month ends, enter it here. The bank payment list then has only what is left.
       </p>
       <p v-for="w in warnings" :key="w.code" class="note mt-3" :class="w.blocking ? 'note-fix' : 'note-check'">
         <strong>{{ w.blocking ? 'Fix' : 'Check' }}:</strong> {{ w.message }}
       </p>
       <dl v-if="settled && entry.leaving_reason" class="mt-4 flex flex-wrap gap-x-10 gap-y-3 text-sm">
-        <div><dt class="text-slate-600">Net settlement</dt><dd class="text-xl font-bold">{{ inr(slip.net) }}</dd></div>
+        <div><dt class="text-muted">Net settlement</dt><dd class="text-xl font-bold">{{ inr(slip.net) }}</dd></div>
         <div v-if="Number(settled.paid_amount)">
-          <dt class="text-slate-600">Still to pay</dt><dd class="text-xl font-bold">{{ inr(settled.to_pay) }}</dd>
+          <dt class="text-muted">Still to pay</dt><dd class="text-xl font-bold">{{ inr(settled.to_pay) }}</dd>
         </div>
-        <div v-for="[name, date] in due" :key="name"><dt class="text-slate-600">{{ name }}, pay by</dt><dd class="font-medium">{{ day(date) }}</dd></div>
+        <div v-for="[name, date] in due" :key="name"><dt class="text-muted">{{ name }}, pay by</dt><dd class="font-medium">{{ day(date) }}</dd></div>
       </dl>
     </section>
     <p v-if="error" role="alert" class="note note-fix">{{ error }}</p>
@@ -105,7 +105,7 @@ watch(
       ref="frame"
       title="Final settlement statement"
       sandbox="allow-same-origin allow-modals"
-      class="h-[1600px] w-full rounded-lg border border-[#E2E8F0] bg-white"
+      class="h-[1600px] w-full rounded-lg border border-line bg-white"
       :srcdoc="page"
     />
   </template>

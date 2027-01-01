@@ -21,6 +21,8 @@ def get_context(context):
         raise frappe.Redirect(302)  # browsers remember a permanent redirect
     if not can_use():
         context.waiting = True  # signed up, but no admin has given them access yet
+        context.sign_out_token = frappe.sessions.get_csrf_token()
+        frappe.db.commit()
         return
     with open(frappe.get_app_path("saralpay", "public", "ui", ".vite", "manifest.json")) as file:
         entry = json.load(file)["index.html"]

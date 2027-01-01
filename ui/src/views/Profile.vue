@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { Button, FormControl, toast } from 'frappe-ui'
+import { Button, FormControl } from 'frappe-ui'
+import { toast } from '../motion/toast'
 import { call } from '../api'
 import { load } from '../store'
 
@@ -15,7 +16,7 @@ async function run(method, args, done) {
   error.value = ''
   try {
     const answer = await call(method, args)
-    if (answer) {
+    if (answer?.email) { // changing a password answers with something else
       me.value = answer
       name.value = answer.name
     }
@@ -52,7 +53,7 @@ async function changePassword() {
         <FormControl v-model="name" label="Name" autocomplete="name" required />
         <Button type="submit" label="Save name" :disabled="busy || name === me.name" />
       </form>
-      <p class="mt-3 text-sm text-slate-600">{{ me.email }}. Access: {{ me.access.toLowerCase() }}.</p>
+      <p class="mt-3 text-sm text-muted">{{ me.email }}. Access: {{ me.access.toLowerCase() }}.</p>
     </section>
     <section class="card mb-4">
       <h2 class="mb-3 font-semibold">Password</h2>
@@ -62,11 +63,11 @@ async function changePassword() {
         <FormControl v-model="password.again" type="password" label="New password again" autocomplete="new-password" required />
         <Button type="submit" label="Change password" :disabled="busy" />
       </form>
-      <p class="mt-3 text-sm text-slate-600">This also signs you out on every other device.</p>
+      <p class="mt-3 text-sm text-muted">This also signs you out on every other device.</p>
     </section>
     <section class="card">
       <h2 class="mb-2 font-semibold">Signing in</h2>
-      <p class="mb-3 text-sm text-slate-600">
+      <p class="mb-3 text-sm text-muted">
         {{ me.two_step ? 'Two-step sign-in is on: each time you sign in, we email you a code.' : 'Two-step sign-in is off. Ask whoever runs SaralPay to turn it on.' }}
         {{ me.other_devices ? `You are also signed in on ${me.other_devices} other ${me.other_devices === 1 ? 'device' : 'devices'}.` : 'You are not signed in anywhere else.' }}
       </p>

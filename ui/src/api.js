@@ -12,7 +12,7 @@ function messageFrom(body, status) {
   }
   if (status === 401) return 'You are signed out. Refresh the page to sign in.'
   if (status === 403) return 'Your role does not allow this, or you are signed out. Refresh the page to check.'
-  return 'SaralPay could not finish that. Try again.'
+  return `SaralPay had an unexpected problem (code ${status}), so nothing was changed. Try again, and if it happens again tell whoever runs SaralPay.`
 }
 
 // A request that never ends would leave someone waiting without knowing whether their change was saved

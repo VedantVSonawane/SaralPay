@@ -9,11 +9,12 @@ From the SRS week plan and the pitch deck roadmap.
 | 2 | Screens from the prototype; draft to approved to paid, locking and audit log (FR9, FR14) | Built |
 | 3 | Payslips, EPF ECR and ESIC files, due dates and challan numbers (FR7, FR15); bank payment list | Built; files not yet tried on the portals |
 | 4a | Daily attendance; employee, wage and attendance registers (FR2, FR8) | Built |
-| 4b | Maharashtra: Profession Tax, Labour Welfare Fund, registers and wage slip; [rule check](rules.md); [security check](security.md); [demo](demo.md) | Built |
+| 4b | Maharashtra: Profession Tax, Labour Welfare Fund, registers and wage slip; [rule check](rules.md); [security check](security.md); [tour](walkthrough.md) | Built |
 | 5 | Income tax on salary: monthly TDS, both regimes, due dates, Form 138 worksheet (part of FR17) | Built; the statement and Form 130 are made on the tax portal |
 | 6 | Final settlement: unused leave, gratuity, due dates, early payment and a printable statement (rest of FR17) | Built; no notice pay or retrenchment compensation |
 | 7 | Accounts: sign-up, approval, invitations, profiles, codes by email. Daily backups, health check, error log, GitHub checks, [runbook](runbook.md), [hosting plan](hosting.md) | Built; real email and hosting need your team |
 | 8 | Employee import from Excel or CSV, with a template (FR11) | Built |
+| 9 | New firms start empty; real mailbox through `deploy/mail.ps1`; invitations can be sent again; dark mode, one set of colours, and motion that turns off for people who ask their device for less | Built |
 | Next | [What is left before real use](production.md) | Needs your team |
 | Later | Annual returns; more States; languages; employee self-service | Not started |
 

@@ -67,11 +67,11 @@ function move(event, row, column) {
       <FormControl v-model="weeklyOff" class="w-36" type="select" label="Weekly off" :options="offChoices" />
       <Button label="Fill empty days up to today" @click="fill" />
     </template>
-    <p class="pb-1 text-sm text-slate-600" aria-live="polite">
+    <p class="pb-1 text-sm text-muted" aria-live="polite">
       {{ locked ? `Locked, because the pay run is ${store.state.status.toLowerCase()}.` : store.saving || unsaved ? 'Saving…' : 'All changes saved' }}
     </p>
   </div>
-  <p class="mb-3 text-sm text-slate-600">
+  <p class="mb-3 text-sm text-muted">
     Type a mark for each day, or times such as 9:00-18:00 if the person was present:
     <span v-for="([mark, meaning], i) in marks" :key="mark"><strong>{{ mark }}</strong> {{ meaning }}{{ i < marks.length - 1 ? ', ' : '.' }}</span>
     You can also paste a block from Excel. Filling marks people present, so correct anyone who was not.
@@ -80,31 +80,31 @@ function move(event, row, column) {
   <div v-if="!people.length" class="card">No one is employed in this month. Add employees in Set up.</div>
   <div v-else class="card isolate overflow-auto !p-0">
     <table class="text-sm">
-      <thead class="bg-slate-100">
+      <thead class="bg-soft">
         <tr>
-          <th class="left-0 z-10 min-w-36 bg-slate-100 p-2 text-left md:sticky">Employee</th>
+          <th class="left-0 z-10 min-w-36 bg-soft p-2 text-left md:sticky">Employee</th>
           <th class="num p-2">Worked</th>
           <th class="num p-2">Unpaid</th>
           <th class="num p-2">Not marked</th>
-          <th v-for="day in days" :key="day.date" class="p-1 text-center text-xs" :class="!day.weekday && 'text-red-700'">
+          <th v-for="day in days" :key="day.date" class="p-1 text-center text-xs" :class="!day.weekday && 'text-bad'">
             {{ day.number }}<br />{{ names[day.weekday].slice(0, 3) }}
           </th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(person, r) in people" :key="person.id" class="border-t border-[#E2E8F0]">
-          <td class="left-0 z-10 bg-white p-2 font-medium md:sticky">{{ person.employee_name }}</td>
+        <tr v-for="(person, r) in people" :key="person.id" class="border-t border-line">
+          <td class="left-0 z-10 bg-panel p-2 font-medium md:sticky">{{ person.employee_name }}</td>
           <template v-if="total(person.id)">
             <td class="num p-2">{{ total(person.id).worked }}</td>
             <td class="num p-2">{{ store.entries[person.id].unpaid_days || 0 }}</td>
             <td class="num p-2">{{ total(person.id).unmarked }}</td>
           </template>
-          <td v-else colspan="3" class="p-2 text-xs text-slate-600">{{ locked ? '' : 'Nothing marked' }}</td>
+          <td v-else colspan="3" class="p-2 text-xs text-muted">{{ locked ? '' : 'Nothing marked' }}</td>
           <td v-for="(day, c) in days" :key="day.date" class="p-0.5">
             <input
               :value="store.entries[person.id].attendance[c]"
-              class="w-24 rounded border-0 bg-slate-100 px-1 py-1.5 text-center text-xs uppercase disabled:text-slate-700"
-              :class="!inService(person, day) && '!bg-white'"
+              class="w-24 rounded border-0 bg-soft px-1 py-1.5 text-center text-xs uppercase disabled:text-muted"
+              :class="!inService(person, day) && '!bg-panel'"
               :data-day="`${r}-${c}`"
               :aria-label="`${person.employee_name}, ${day.number} ${names[day.weekday]}`"
               :disabled="locked || !inService(person, day)"

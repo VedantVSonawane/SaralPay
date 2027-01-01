@@ -1,12 +1,12 @@
-# Demo script
+# Guided tour
 
-About 7 minutes, with made-up people. The amounts below are what the demo shows for **December 2026**.
+About 7 minutes, with made-up people. The amounts below are what the sample data shows for **December 2026**.
 
 ## Before you start
 
-1. Start Docker Desktop and wait until http://localhost:8200 opens.
-2. Sign in as `owner@example.com`. The password is `DEMO_OWNER_PASSWORD` in `deploy/.env`. Do not show that file.
-   The sign-in code arrives in the pretend inbox at http://localhost:8025.
+1. Start SaralPay with `SAMPLE_DATA=1`. Start Docker Desktop and wait until http://localhost:8200 opens.
+2. Sign in as `owner@example.com`. The password is `OWNER_PASSWORD` in `deploy/.env`. Do not show that file.
+   The sign-in code arrives in the test inbox at http://localhost:8025.
 3. Choose **December 2026** on the Pay run page. Imran should show a **Fix** note about his UAN.
 4. Keep a second browser window signed in as `accountant@example.com` if you want to show roles.
 
@@ -46,7 +46,7 @@ dates in Set up, or Ravi will be missing from January.
 
 **What if the law changes?** Rates are dated records in `saralpay_engine/rules/`. Old months keep their old rules.
 
-**How do you know it is right?** Each rule names its source, and 171 automatic tests include EPFO's own worked example.
+**How do you know it is right?** Each rule names its source, and the automatic tests include EPFO's own worked example.
 
 **Is employee data safe?** Aadhaar, PAN and bank numbers are encrypted, full numbers are for the owner only, and each
 download of them is recorded. See [security.md](security.md) for what is left to do.

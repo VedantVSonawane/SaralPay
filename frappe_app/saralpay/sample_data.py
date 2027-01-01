@@ -1,4 +1,4 @@
-"""Made-up data and sign-ins for a demo: bench --site SITE execute saralpay.demo.load"""
+"""Made-up people and two sign-ins, for trying SaralPay and for the tests. Loaded only when SAMPLE_DATA=1."""
 
 import os
 
@@ -10,7 +10,7 @@ PEOPLE = [
      "advance_outstanding": 5000, "advance_instalment": 1000},
     {"employee_name": "Ravi Kumar", "gender": "Male", "family_name": "Mohan Kumar", "designation": "Manager", "date_of_birth": "1988-01-22",
      "uan": "100000000002", "bank_account": "000000005678", "ifsc": "TEST0000001", "basic": 30000, "hra": 12000, "esic_covered_at_period_start": "No"},
-    # Paid enough for income tax. Her pay from April to November 2026 came before the demo starts
+    # Paid enough for income tax. Her pay from April to November 2026 came before these records start
     {"employee_name": "Neha Kulkarni", "gender": "Female", "family_name": "Anil Kulkarni", "designation": "Head of sales", "date_of_birth": "1985-07-15",
      "uan": "100000000004", "pan": "AAAPA0000A", "bank_account": "000000003456", "ifsc": "TEST0000001", "basic": 90000, "hra": 30000,
      "esic_covered_at_period_start": "No", "tax_year": "2026-27", "outside_salary": 960000, "outside_tds": 58760},
@@ -19,8 +19,8 @@ PEOPLE = [
      "esic_number": "1000000003", "bank_account": "000000009012", "ifsc": "TEST0000001", "basic": 6000, "hra": 12000},
 ]  # fmt: skip
 USERS = [
-    ("owner@example.com", "Demo Owner", "SaralPay Admin", "DEMO_OWNER_PASSWORD"),
-    ("accountant@example.com", "Demo Accountant", "SaralPay Accountant", "DEMO_ACCOUNTANT_PASSWORD"),
+    ("owner@example.com", "Owner", "SaralPay Admin", "OWNER_PASSWORD"),
+    ("accountant@example.com", "Accountant", "SaralPay Accountant", "ACCOUNTANT_PASSWORD"),
 ]
 
 

@@ -17,6 +17,11 @@ if (-not (Test-Path .env)) {
     'Created deploy\.env with random passwords.'
 }
 
+# Names used before January 2027
+$text = [IO.File]::ReadAllText("$PSScriptRoot\.env")
+$renamed = $text -replace '(?m)^LOAD_DEMO=', 'SAMPLE_DATA=' -replace '(?m)^DEMO_(OWNER|ACCOUNTANT)_PASSWORD=', '$1_PASSWORD='
+if ($renamed -ne $text) { [IO.File]::WriteAllText("$PSScriptRoot\.env", $renamed) }
+
 # Docker cannot reliably read files synced by OneDrive, so build from a plain copy.
 # To keep it off a full C: drive, set BUILD_DIR in .env, such as BUILD_DIR=D:\SaralPay-build
 $chosen = Select-String -Path .env -Pattern '^BUILD_DIR=(.+)$'
@@ -32,5 +37,5 @@ if ($LASTEXITCODE) { throw 'The build failed. See the messages above.' }
 docker compose up --detach
 if ($LASTEXITCODE) { throw 'SaralPay did not start. See: docker compose logs setup' }
 $port = (Select-String -Path .env -Pattern '^PORT=(\d+)').Matches[0].Groups[1].Value
-"Open http://localhost:$port. Sign-in details are in deploy\.env."
-if (Select-String -Path .env -Pattern '^MAIL_SERVER=inbox' -Quiet) { 'Sign-in codes and other emails arrive in the pretend inbox at http://localhost:8025.' }
+"Open http://localhost:$port. To start, sign in as Administrator with ADMIN_PASSWORD from deploy\.env, then invite yourself on the People page."
+if (Select-String -Path .env -Pattern '^MAIL_SERVER=inbox' -Quiet) { 'No real email is sent yet: everything goes to the test inbox at http://localhost:8025. To connect a mailbox, run deploy\mail.ps1.' }
