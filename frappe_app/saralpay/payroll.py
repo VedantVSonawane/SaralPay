@@ -300,8 +300,11 @@ def encrypted_accounts(employees: list[str]) -> str:
 
 def payments(pay_run, result: dict, accounts: dict | None = None) -> BankList | None:
     """Uses the bank details locked at approval. None if they were not recorded then."""
-    accounts = accounts or accounts_for(pay_run, result)
-    return accounts and bank_list(
+    if accounts is None:
+        accounts = accounts_for(pay_run, result)
+    if accounts is None:
+        return None
+    return bank_list(
         # A final settlement may already be paid, in full or in part
         [
             (s["id"], s["name"], Decimal(s["settlement"]["to_pay"] if "settlement" in s else s["net"]))

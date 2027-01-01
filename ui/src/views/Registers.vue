@@ -51,7 +51,7 @@ watch(
     />
     <Button label="Print or save as PDF" :disabled="!page" @click="frame.contentWindow.print()" />
   </div>
-  <p class="mb-3 text-sm text-slate-600">
+  <p class="mb-3 text-sm text-muted">
     {{
       store.state.firm.state
         ? `These follow the ${store.state.firm.state} Wage Rules, 2026.`
@@ -62,7 +62,7 @@ watch(
   <p v-if="form === 'employees'" class="note note-check mb-3">
     This register has full Aadhaar, PAN and bank account numbers. Keep printed or saved copies private.
   </p>
-  <p v-if="!isAdmin" class="mb-3 text-sm text-slate-600">
+  <p v-if="!isAdmin" class="mb-3 text-sm text-muted">
     Only an admin can open the employee register, because it has full Aadhaar, PAN and bank account numbers.
   </p>
   <p v-if="missing.length" class="note note-check mb-3">
@@ -75,7 +75,7 @@ watch(
     ref="frame"
     title="Register"
     sandbox="allow-same-origin allow-modals"
-    class="h-[80vh] w-full rounded-lg border border-[#E2E8F0] bg-white"
+    class="h-[80vh] w-full rounded-lg border border-line bg-white"
     :srcdoc="page"
   />
 </template>

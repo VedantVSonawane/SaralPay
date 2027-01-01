@@ -3,8 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="/assets/saralpay/logo.svg" />
     <title>SaralPay</title>
+    <meta name="description" content="Payroll for small Indian firms that explains every rupee." />
+    <meta name="theme-color" content="#0F172A" />
+    {% if nonce %}<script nonce="{{ nonce }}">
+      try { var t = localStorage.getItem('saralpay-theme') } catch (e) {}
+      document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    </script>{% endif %}
     {% for style in styles %}<link rel="stylesheet" href="/assets/saralpay/ui/{{ style }}" />{% endfor %}
   </head>
   <body>
@@ -12,8 +18,14 @@
     <main style="max-width: 28rem; margin: 20vh auto 0; padding: 0 1rem; font-family: system-ui, sans-serif; line-height: 1.5">
       <h1 style="font-size: 1.25rem">Your account is waiting for approval</h1>
       <p>A SaralPay admin at your firm has to give you access. We will email you when they do.</p>
-      <p><a href="/?cmd=web_logout">Sign out</a></p>
+      <p><a href="/update-password">Change password</a> &nbsp; <button id="out" data-token="{{ sign_out_token }}">Sign out</button></p>
     </main>
+    <script>
+      document.getElementById('out').onclick = async (event) => {
+        await fetch('/api/method/logout', { method: 'POST', headers: { 'X-Frappe-CSRF-Token': event.target.dataset.token } })
+        location.href = '/login?redirect-to=/saralpay'
+      }
+    </script>
     {% else %}
     <div id="app"></div>
     <script nonce="{{ nonce }}">window.csrf_token = {{ csrf_token | tojson }}</script>

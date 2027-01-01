@@ -1,6 +1,6 @@
 // Calls the SaralPay app on Frappe. The signed-in session and its roles decide what is allowed.
 const base = '/api/method/saralpay.api.'
-const address = (method) => (method.startsWith('people.') ? `/api/method/saralpay.${method}` : base + method)
+const address = (method) => (method.includes('.') ? `/api/method/saralpay.${method}` : base + method)
 
 function messageFrom(body, status) {
   try {
@@ -12,7 +12,7 @@ function messageFrom(body, status) {
   }
   if (status === 401) return 'You are signed out. Refresh the page to sign in.'
   if (status === 403) return 'Your role does not allow this, or you are signed out. Refresh the page to check.'
-  return 'SaralPay could not finish that. Try again.'
+  return `SaralPay had an unexpected problem (code ${status}), so nothing was changed. Try again, and if it happens again tell whoever runs SaralPay.`
 }
 
 // A request that never ends would leave someone waiting without knowing whether their change was saved
@@ -28,7 +28,7 @@ export async function call(method, args = {}) {
   let response, body
   try {
     response = await fetch(address(method), {
-      signal: AbortSignal.timeout(limit.call),
+      signal: AbortSignal.timeout(method.startsWith('imports.') ? limit.download : limit.call),
       method: 'POST',
       headers: {
         Accept: 'application/json',
@@ -49,7 +49,7 @@ export async function call(method, args = {}) {
 async function download(method, month, name) {
   let response, file
   try {
-    response = await fetch(`${base}${method}?month=${month}`, {
+    response = await fetch(`${address(method)}?month=${month}`, {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(limit.download),
     })
@@ -68,6 +68,8 @@ async function download(method, month, name) {
 export const downloadFiles = (month) => download('files', month, `saralpay-${month}.zip`)
 export const downloadTds = (month) => download('tds_file', month, `form-138-worksheet-${month}.xls`)
 export const downloadBankList = (month) => download('bank_file', month, `bank-payments-${month}.xls`)
+
+export const downloadTemplate = () => download('imports.template', '', 'saralpay-employees.xlsx')
 
 export async function signOut() {
   await fetch('/api/method/logout', {

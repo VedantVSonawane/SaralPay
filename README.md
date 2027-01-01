@@ -9,8 +9,8 @@ settlement, and the State's registers and wage slip.
 This is a student project in development. We checked the rules against official sources where we could, but no
 accountant has, and no filing file has been tried on a portal. Do not use it for real payroll yet. See
 [docs/rules.md](docs/rules.md) and [docs/security.md](docs/security.md). Accountants can help by answering the
-[checklist](docs/accountant-checklist.md). To show it to someone, follow
-[docs/demo.md](docs/demo.md).
+[checklist](docs/accountant-checklist.md). For a tour, follow
+[docs/walkthrough.md](docs/walkthrough.md).
 
 ## Start SaralPay
 
@@ -19,16 +19,18 @@ Frappe and can take 15 minutes or more.
 
     powershell -ExecutionPolicy Bypass -File deploy\setup.ps1
 
-Then open http://localhost:8200 and sign in. The script creates `deploy/.env` with random passwords:
+Then open http://localhost:8200. The script creates `deploy/.env` with random passwords. To start:
 
-| Sign in as | Password in `deploy/.env` | Can do |
-| --- | --- | --- |
-| `owner@example.com` | `DEMO_OWNER_PASSWORD` | Everything, including approving, paying, the bank payment list, the income tax worksheet and the employee register |
-| `accountant@example.com` | `DEMO_ACCOUNTANT_PASSWORD` | Employees, attendance, monthly entries, payslips, files and the other registers |
-| `Administrator` | `ADMIN_PASSWORD` | Add users and roles at http://localhost:8200/desk |
+1. Connect a mailbox, so that invitations and sign-in codes arrive. See [Accounts and email](#accounts-and-email).
+2. Sign in as `Administrator`, with `ADMIN_PASSWORD` from `deploy/.env`.
+3. On **People**, invite yourself as an admin. Use your own account from then on.
+4. On **Set up**, enter your firm and add your employees.
 
-The passwords are used only when the database is first created, so changing the file later does not change
-them. Set `LOAD_DEMO=0` before the first start to begin without the made-up people and sign-ins.
+The passwords are used only when the database is first created, so changing the file later does not change them.
+
+To look around with made-up people instead, set `SAMPLE_DATA=1` in `deploy/.env` before the first start. That also adds two
+sign-ins, `owner@example.com` (`OWNER_PASSWORD`) and `accountant@example.com` (`ACCOUNTANT_PASSWORD`).
+[docs/walkthrough.md](docs/walkthrough.md) is a tour of it.
 
 The build uses a small working folder in your temporary files. To put it on another drive, add a line such as
 `BUILD_DIR=D:\SaralPay-build` to `deploy/.env`.
@@ -44,14 +46,24 @@ Run the script again after changing any code. Your data is kept. From the `deplo
 A backup is made every day in `BACKUP_DIR`. [docs/runbook.md](docs/runbook.md) shows how to test and restore one, and what
 to do when something breaks.
 
+### Add your employees
+
+On **Set up**, choose **Import from Excel or CSV** and download the template. Only a name and basic pay are needed for each
+person. Every mistake is shown with its row number, and nothing is saved until the whole file is right. An import adds up to
+500 new people and never changes anyone already there. The file has personal details, so delete it afterwards.
+
 ### Accounts and email
 
-Admins invite people on the **People** page, or approve those who signed up themselves. Everyone with access enters a code
-sent by email each time they sign in.
+Anyone can ask for an account on the sign-in page, and it opens nothing until an admin approves it on **People**. Admins can
+also invite people there. Everyone with access enters a code sent by email each time they sign in. Admins can do everything.
+Accountants cannot approve or pay, download the bank list or tax worksheet, open the employee register, or manage people.
 
-To begin with, no real email is sent: every message arrives in a pretend inbox at http://localhost:8025. To send real
-email, first invite an admin with a real address, then change the mail settings in `deploy/.env` as described in
-`deploy/.env.example`, and run the script again. The demo's `example.com` sign-ins cannot receive real codes.
+Until you connect a mailbox, no real email is sent: every message goes to a test inbox at http://localhost:8025. To connect
+one, such as a Gmail account with an app password, run this. It sends a test email before saving anything:
+
+    powershell -ExecutionPolicy Bypass -File deploy\mail.ps1
+
+`example.com` sign-ins cannot receive real codes. `Administrator` needs no code.
 
 SaralPay is reachable only from this computer. Before anyone else uses it, follow
 [docs/hosting.md](docs/hosting.md) and [docs/production.md](docs/production.md).
@@ -80,7 +92,7 @@ A filing file with a problem is not written, and every problem is listed. To see
     .venv\Scripts\python -m ruff check .
 
 `tests/test_frappe.py` checks sign-in, roles and locking on a running SaralPay. It adds test people and pay
-runs, so use it only on a demo you are happy to reset:
+runs, so use it only on a copy started with `SAMPLE_DATA=1`:
 
     $env:SARALPAY_URL = "http://127.0.0.1:8200"
     .venv\Scripts\python -m pytest tests/test_frappe.py

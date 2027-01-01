@@ -1,6 +1,6 @@
 # Security and privacy check
 
-Done on 1 January 2027 on the local demo, by reading the code, trying to get past the limits as an accountant and a
+Done on 1 January 2027 on a local copy, by reading the code, trying to get past the limits as an accountant and a
 guest, and checking the packages. This was our own check, not an independent penetration test.
 
 ## Protected
@@ -47,7 +47,7 @@ Check again with `npm audit` in `ui` and `pip-audit` on the image.
 
 ## Speed, load and accessibility
 
-Measured on 1 January 2027 on a copy of the demo on this laptop.
+Measured on 1 January 2027 on a copy on this laptop.
 
 | Test | Result |
 | --- | --- |
@@ -60,10 +60,10 @@ Measured on 1 January 2027 on a copy of the demo on this laptop.
 ## Before real employee data
 
 1. **Use HTTPS.** Needed as soon as anyone opens SaralPay from another computer. Without it, passwords travel unprotected.
-2. **Set up real email.** Until then, sign-in codes go to a pretend inbox that anyone on this computer can open.
+2. **Set up real email.** Until then, sign-in codes go to a test inbox that anyone on this computer can open.
    Frappe's `Administrator` account has no code, so that a broken mail server cannot lock everyone out. Give it a long
    password and use it only for repairs.
-3. **Do not load the demo.** Set `LOAD_DEMO=0` and give each person their own sign-in.
+3. **Do not load the sample data.** Keep `SAMPLE_DATA=0` and give each person their own sign-in.
 4. **Protect backups.** Names, dates of birth and pay in them are readable. Encrypt each copy, and keep the site's
    `encryption_key` somewhere else. Anyone with both can read every bank and Aadhaar number.
 5. **Limit Frappe's System Manager role.** It can read full numbers and change any setting.

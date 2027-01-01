@@ -3,24 +3,113 @@
 @tailwind components;
 @tailwind utilities;
 
+/* SaralPay's colours. Every screen uses these names, so light and dark change together. One family of grey: slate. */
+:root {
+  color-scheme: light;
+  --page: #f8fafc; --panel: #ffffff; --soft: #f1f5f9; --line: #e2e8f0; --fg: #0f172a; --muted: #475569;
+  --accent: #1e40af; --accent-2: #2b55cf; --accent-ink: #1e40af; --glow: 30 64 175;
+  --bad: #b91c1c; --bad-soft: #fef2f2; --check: #92400e; --check-soft: #fffbeb; --good: #166534;
+
+  --outline-gray-1: #e2e8f0; --outline-gray-2: #cbd5e1; --outline-gray-3: #94a3b8; --outline-gray-4: #64748b;
+  --outline-gray-5: #1e293b; --outline-gray-modals: #e2e8f0;
+  --surface-gray-1: #f8fafc; --surface-gray-2: #f1f5f9; --surface-gray-3: #e2e8f0; --surface-gray-4: #cbd5e1;
+  --surface-gray-5: #334155; --surface-gray-6: #1e293b; --surface-gray-7: #0f172a; --surface-menu-bar: #f8fafc;
+  --ink-gray-1: #e2e8f0; --ink-gray-2: #cbd5e1; --ink-gray-3: #94a3b8; --ink-gray-4: #5b6b82; --ink-gray-5: #475569;
+  --ink-gray-6: #334155; --ink-gray-7: #334155; --ink-gray-8: #1e293b; --ink-gray-9: #0f172a;
+  /* Frappe UI's required mark and badges are too faint to read easily */
+  --ink-red-3: #b91c1c; --ink-blue-2: #1e40af; --ink-amber-3: #92400e; --ink-green-3: #166534;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0b1220; --panel: #131c2e; --soft: #1e293b; --line: #2b3a52; --fg: #e8eef7; --muted: #a9b8cc;
+  --accent: #2650cf; --accent-2: #3561e0; --accent-ink: #9dbaff; --glow: 59 103 240;
+  --bad: #fca5a5; --bad-soft: #3a1b22; --check: #fcd34d; --check-soft: #33270f; --good: #86efac;
+
+  --outline-white: #1e293b; --outline-gray-1: #2b3a52; --outline-gray-2: #3b4c68; --outline-gray-3: #64748b;
+  --outline-gray-4: #94a3b8; --outline-gray-5: #cbd5e1; --outline-gray-modals: #3b4c68;
+  --surface-white: #0f1829; --surface-gray-1: #1a2436; --surface-gray-2: #1e293b; --surface-gray-3: #2a3850;
+  --surface-gray-4: #3b4c68; --surface-gray-5: #cbd5e1; --surface-gray-6: #e2e8f0; --surface-gray-7: #f1f5f9;
+  --surface-menu-bar: #0b1220; --surface-cards: #131c2e; --surface-modal: #172236; --surface-selected: #2a3850;
+  --ink-white: #0f172a; --ink-gray-1: #2b3a52; --ink-gray-2: #475569; --ink-gray-3: #8094ad; --ink-gray-4: #9aaabf;
+  --ink-gray-5: #a9b8cc; --ink-gray-6: #cbd5e1; --ink-gray-7: #d5deea; --ink-gray-8: #e2e8f0; --ink-gray-9: #f8fafc;
+  --surface-blue-2: #1d2f5c; --ink-blue-2: #b4c9ff; --surface-amber-1: #33270f; --ink-amber-3: #fcd34d;
+  --surface-green-2: #12331f; --ink-green-3: #86efac; --ink-red-3: #fca5a5; --ink-red-4: #fecaca;
+}
+
+html { scrollbar-gutter: stable; accent-color: var(--accent); }
 body {
   font-family: Inter, system-ui, sans-serif;
-  background: #f8fafc;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums slashed-zero;
+  color: var(--fg);
+  background: radial-gradient(60rem 40rem at 100% -10rem, rgb(var(--glow) / 0.07), transparent 70%) no-repeat var(--page);
+  hanging-punctuation: first last;
+  text-wrap: pretty;
 }
+::selection { background: rgb(var(--glow) / 0.25); }
+p, li, dd { overflow-wrap: break-word; }
+/* The outline always shows where the keyboard is, whatever a component sets for itself */
+:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-ink) !important;
+  outline-offset: 2px;
+}
+button { white-space: nowrap; }
+/* A drop-down is as wide as the boxes it stands with */
+button[role='combobox'] { width: 100%; }
+
 @layer components {
-  .card { @apply rounded-lg border border-[#E2E8F0] bg-white p-4; }
+  .card {
+    @apply rounded-lg border border-line bg-panel p-4;
+    box-shadow: 0 1px 2px rgb(var(--glow) / 0.05), 0 10px 24px -14px rgb(var(--glow) / 0.22);
+  }
   .num { @apply text-right tabular-nums; }
-  .explain { @apply rounded px-1 underline decoration-slate-400 decoration-dotted underline-offset-4 hover:bg-slate-100; }
+  .explain { @apply rounded px-1 underline decoration-muted decoration-dotted underline-offset-4 hover:bg-soft; }
+  .link { @apply underline underline-offset-4; }
   .note { @apply rounded-lg p-2 text-sm; }
-  .note-fix { @apply bg-[#FEF2F2] text-red-700; }
-  .note-check { @apply bg-[#FFFBEB] text-amber-800; }
+  .note-fix { @apply bg-bad-soft text-bad; }
+  .note-check { @apply bg-check-soft text-check; }
+  .prose-line { max-width: 75ch; }
 }
-/* Frappe UI's label, required mark and amber badge are too faint to read easily */
-.text-ink-gray-5 { color: #475569 !important; }
-.text-ink-red-3 { color: #b91c1c !important; }
-.text-ink-blue-2 { color: #1e40af !important; }
-.text-ink-amber-3 { color: #92400e !important; }
-.brand { background: #1e40af !important; color: #fff !important; }
-.brand:hover { background: #1d4ed8 !important; }
-.brand:disabled { opacity: 0.5; }
+.brand {
+  color: #fff !important;
+  background: linear-gradient(180deg, var(--accent-2), var(--accent)) !important;
+  box-shadow: 0 6px 14px -8px rgb(var(--glow) / 0.7);
+}
+.brand:hover:not(:disabled) { filter: brightness(1.08); }
+.brand:disabled { opacity: 0.5; box-shadow: none; }
+
+/* Ticked boxes use SaralPay's blue */
+[type='checkbox']:checked { background-color: var(--accent) !important; border-color: var(--accent) !important; }
+[data-theme='dark'] [type='checkbox']:checked { background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 16 16' fill='white' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M12.207 4.793a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0l-2-2a1 1 0 011.414-1.414L6.5 9.086l4.293-4.293a1 1 0 011.414 0z'/%3e%3c/svg%3e"); }
+
+/* A page fades in as one piece, not part by part */
+@keyframes appear { from { opacity: 0; } }
+.page { animation: appear 0.28s ease-out; }
+
+/* A removed row folds away and the list closes the gap */
+.fold { display: grid; grid-template-rows: 1fr; }
+.fold > * { min-height: 0; overflow: hidden; }
+.fold-enter-active, .fold-leave-active { transition: grid-template-rows 0.36s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.24s; }
+.fold-enter-from, .fold-leave-to { grid-template-rows: 0fr; opacity: 0; }
+
+/* The new theme spreads out from the switch like ink */
+@property --ink-size { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@keyframes ink { from { --ink-size: 0px; } to { --ink-size: var(--ink-full); } }
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cpath d='M100 6c14 0 17 13 30 17s27-4 36 6 1 23 7 35 23 17 23 31-15 19-20 32 3 27-7 37-24 3-36 9-18 22-33 22-19-16-32-21-28 3-37-7-3-24-9-36S4 110 4 96s16-18 21-31-3-27 7-36 23-2 35-8S86 6 100 6z'/%3E%3C/svg%3E")
+    calc(var(--ink-x) - var(--ink-size) / 2) calc(var(--ink-y) - var(--ink-size) / 2) / var(--ink-size) var(--ink-size) no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cpath d='M100 6c14 0 17 13 30 17s27-4 36 6 1 23 7 35 23 17 23 31-15 19-20 32 3 27-7 37-24 3-36 9-18 22-33 22-19-16-32-21-28 3-37-7-3-24-9-36S4 110 4 96s16-18 21-31-3-27 7-36 23-2 35-8S86 6 100 6z'/%3E%3C/svg%3E")
+    calc(var(--ink-x) - var(--ink-size) / 2) calc(var(--ink-y) - var(--ink-size) / 2) / var(--ink-size) var(--ink-size) no-repeat;
+  animation: ink 0.75s cubic-bezier(0.5, 0, 0.3, 1) both;
+}
+
+/* Smooth, or none */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

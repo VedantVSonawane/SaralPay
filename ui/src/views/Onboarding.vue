@@ -1,8 +1,12 @@
 <script setup>
 import { reactive, ref } from 'vue'
-import { Button, FormControl, toast } from 'frappe-ui'
+import { Button, FormControl } from 'frappe-ui'
+import { toast } from '../motion/toast'
+import ImportEmployees from './ImportEmployees.vue'
+import SwipeRow from '../motion/SwipeRow.vue'
 import { leavingReasons } from '../reasons'
 import { act, inr, isAdmin, store } from '../store'
+import { calm } from '../theme'
 
 const firm = reactive({
   ...store.state.firm,
@@ -19,6 +23,7 @@ const person = ref(null)
 const error = ref('')
 const form = ref(null)
 const working = ref(false)
+const importing = ref(false)
 
 async function attempt(message, work, errorRef) {
   working.value = true
@@ -52,7 +57,12 @@ function edit(existing) {
   for (const [key] of [...pay, ...taxFields]) person.value[key] ||= ''
   taxBefore = taxOf(person.value)
   error.value = ''
-  setTimeout(() => form.value?.scrollIntoView({ behavior: 'smooth' }))
+  setTimeout(() => form.value?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' }))
+}
+// The box being typed in reports a last change as it goes, so let it finish first
+function closeForm() {
+  document.activeElement?.blur()
+  person.value = null
 }
 async function save() {
   if (person.value.bank_account && person.value.bank_account !== bankAgain.value) {
@@ -67,7 +77,7 @@ async function save() {
     if (changed) p[key] = Number(p[key]) || 0
     else delete p[key]
   }
-  if (await attempt(`${p.employee_name} saved`, () => act('save_employee', { employee: p }), error)) person.value = null
+  if (await attempt(`${p.employee_name} saved`, () => act('save_employee', { employee: p }), error)) closeForm()
 }
 const listError = ref('')
 const removing = ref('')
@@ -118,7 +128,7 @@ const covered = [
   <div class="space-y-4">
     <form class="card" @submit.prevent="saveFirm">
       <h2 class="mb-3 font-semibold">Your firm</h2>
-      <p v-if="!isAdmin" class="mb-3 text-sm text-slate-600">Only an admin can change these.</p>
+      <p v-if="!isAdmin" class="mb-3 text-sm text-muted">Only an admin can change these.</p>
       <div class="grid gap-3 sm:grid-cols-2">
         <FormControl v-model="firm.firm_name" label="Firm name" :disabled="!isAdmin" />
         <FormControl v-model="firm.address" label="Address" :disabled="!isAdmin" />
@@ -152,36 +162,44 @@ const covered = [
           <FormControl v-model="firm.lwf_registered" type="checkbox" label="Registered for the Labour Welfare Fund" :disabled="!isAdmin" />
         </template>
       </div>
-      <p v-if="firmError" role="alert" class="mt-3 text-sm text-red-700">{{ firmError }}</p>
+      <p v-if="firmError" role="alert" class="mt-3 text-sm text-bad">{{ firmError }}</p>
       <Button v-if="isAdmin" class="mt-4" type="submit" label="Save firm details" :disabled="working" />
     </form>
 
+    <ImportEmployees v-if="importing" @close="importing = false" />
     <section class="card">
-      <div class="mb-2 flex items-center justify-between gap-3">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-3">
         <h2 class="font-semibold">Employees</h2>
-        <Button label="Add employee" @click="edit()" />
+        <div class="flex flex-wrap gap-2">
+          <Button label="Import from Excel or CSV" @click="importing = true" />
+          <Button label="Add employee" @click="edit()" />
+        </div>
       </div>
-      <p class="mb-2 text-sm text-slate-600">Changes do not affect pay runs that are already approved or paid.</p>
+      <p class="mb-2 text-sm text-muted">Changes do not affect pay runs that are already approved or paid.</p>
       <p v-if="listError" role="alert" class="note note-fix mb-2">{{ listError }}</p>
-      <p v-if="!store.state.employees.length" class="text-sm text-slate-600">No employees yet.</p>
-      <div v-for="p in store.state.employees" :key="p.id" class="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] py-2 text-sm">
-        <div>
-          <div class="font-medium">{{ p.employee_name }}</div>
-          <div class="text-slate-600">
-            {{ p.designation || 'No designation' }}, basic {{ inr(p.basic) }}<span v-if="p.left_on">, last day {{ p.left_on }}</span>
+      <p v-if="!store.state.employees.length" class="text-sm text-muted">No employees yet.</p>
+      <TransitionGroup name="fold">
+        <div v-for="p in store.state.employees" :key="p.id" class="fold">
+          <div class="border-t border-line">
+            <SwipeRow :label="p.employee_name" class="py-2 text-sm">
+              <div class="font-medium">{{ p.employee_name }}</div>
+              <div class="text-muted">
+                {{ p.designation || 'No designation' }}, basic {{ inr(p.basic) }}<span v-if="p.left_on">, last day {{ p.left_on }}</span>
+              </div>
+              <template #actions>
+                <template v-if="removing !== p.id">
+                  <Button :label="`Edit ${p.employee_name}`" @click="edit(p)">Edit</Button>
+                  <Button v-if="isAdmin" :label="`Remove ${p.employee_name}`" @click="removing = p.id">Remove</Button>
+                </template>
+                <template v-else>
+                  <Button theme="red" variant="solid" label="Delete for good" :disabled="working" @click="remove(p)" />
+                  <Button label="Keep" @click="removing = ''" />
+                </template>
+              </template>
+            </SwipeRow>
           </div>
         </div>
-        <div class="flex gap-2">
-          <Button :label="`Edit ${p.employee_name}`" @click="edit(p)">Edit</Button>
-          <template v-if="isAdmin">
-            <Button v-if="removing !== p.id" :label="`Remove ${p.employee_name}`" @click="removing = p.id">Remove</Button>
-            <template v-else>
-              <Button theme="red" variant="solid" label="Remove permanently" :disabled="working" @click="remove(p)" />
-              <Button label="Keep" @click="removing = ''" />
-            </template>
-          </template>
-        </div>
-      </div>
+      </TransitionGroup>
     </section>
 
     <form v-if="person" ref="form" class="card" @submit.prevent="save">
@@ -230,7 +248,7 @@ const covered = [
       </div>
       <template v-if="firm.deduct_tds">
         <h3 class="mb-1 mt-5 text-sm font-semibold">Income tax for {{ store.state.tax_year }}</h3>
-        <p class="mb-2 text-sm text-slate-600">
+        <p class="mb-2 text-sm text-muted">
           Everyone is in the default regime unless they opt out. Enter pay and tax from a previous employer, or from months before
           you used SaralPay, as shown on their Form 130 or old payslips.
         </p>
@@ -256,7 +274,7 @@ const covered = [
           <FormControl v-model="person.old_regime" type="checkbox" label="Opted out of the default regime (old regime)" />
         </template>
       </div>
-      <p v-if="firm.deduct_tds && person.old_regime" class="mt-2 text-sm text-slate-600">
+      <p v-if="firm.deduct_tds && person.old_regime" class="mt-2 text-sm text-muted">
         Include HRA exemption, their own EPF, insurance and home loan interest, after checking the proof in their Form 124. The standard
         deduction and Profession Tax are taken off automatically.
       </p>
@@ -275,10 +293,10 @@ const covered = [
           />
         </div>
       </details>
-      <p v-if="error" role="alert" class="mt-3 text-sm text-red-700">{{ error }}</p>
+      <p v-if="error" role="alert" class="mt-3 text-sm text-bad">{{ error }}</p>
       <div class="mt-4 flex gap-2">
         <Button class="brand" variant="solid" type="submit" label="Save employee" :disabled="working" />
-        <Button label="Cancel" @click="person = null" />
+        <Button label="Cancel" @click="closeForm" />
       </div>
     </form>
   </div>

@@ -41,3 +41,24 @@ def open_sign_up():
         frappe.db.set_value("Role", role, "two_factor_auth", 1)
     frappe.db.set_single_value("Website Settings", {"disable_signup": 0, "app_name": "SaralPay"})
     frappe.clear_cache()
+
+
+def page_details(context):
+    """The sign-in page's title, and the preview people see when its address is shared."""
+    if context.get("path") != "login" and context.get("title") != "Login":
+        return None
+    title, about = "Sign in to SaralPay", "Payroll for small Indian firms that explains every rupee."
+    image = frappe.utils.get_url("/assets/saralpay/preview.png")
+    context.metatags.update({"description": about, "image": image, "twitter:card": "summary_large_image"})
+    for site in ("og", "twitter"):
+        context.metatags.update(
+            {f"{site}:title": title, f"{site}:description": about, f"{site}:image": image}
+        )
+    context.metatags["og:type"] = "website"
+    return {"title": title}
+
+
+def brand():
+    """SaralPay's own icon on Frappe's sign-in and password pages."""
+    frappe.db.set_single_value("Website Settings", "favicon", "/assets/saralpay/logo.svg")
+    frappe.clear_cache()

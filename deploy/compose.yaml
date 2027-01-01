@@ -47,9 +47,9 @@ services:
     environment:
       DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run deploy/setup.ps1}
-      DEMO_OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD:-}
-      DEMO_ACCOUNTANT_PASSWORD: ${DEMO_ACCOUNTANT_PASSWORD:-}
-      LOAD_DEMO: ${LOAD_DEMO:-0}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:-}
+      ACCOUNTANT_PASSWORD: ${ACCOUNTANT_PASSWORD:-}
+      SAMPLE_DATA: ${SAMPLE_DATA:-0}
       SITE_URL: ${SITE_URL:-http://localhost:${PORT:-8200}}
       MAIL_SERVER: ${MAIL_SERVER:?Add the mail settings from .env.example to .env}
       MAIL_PORT: ${MAIL_PORT:-587}
@@ -64,7 +64,7 @@ services:
       redis-queue:
         condition: service_started
 
-  # A pretend mail server for trying SaralPay out. It keeps every email and sends nothing.
+  # A test inbox, used until mail.ps1 connects a real mailbox. It keeps every email and sends nothing.
   inbox:
     image: axllent/mailpit:v1.35.1
     profiles: ["inbox"]

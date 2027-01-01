@@ -1,9 +1,10 @@
-"""Sign-in, saving, roles and locking, tested against a running SaralPay with demo data.
+"""Sign-in, saving, roles and locking, tested against a running SaralPay with the sample data.
 
-Uses far-off months and its own employees, and leaves them behind, so run it only on a demo copy:
+Uses far-off months and its own employees, and leaves them behind, so run it only on a test copy:
     $env:SARALPAY_URL = "http://127.0.0.1:8200"; python -m pytest tests/test_frappe.py
 """
 
+import base64
 import io
 import json
 import os
@@ -11,6 +12,7 @@ import random
 import re
 import time
 import zipfile
+from datetime import datetime
 from http.cookiejar import CookieJar
 from pathlib import Path
 from urllib.error import HTTPError
@@ -20,13 +22,13 @@ from urllib.request import HTTPCookieProcessor, Request, build_opener
 import pytest
 
 URL = os.environ.get("SARALPAY_URL")
-pytestmark = pytest.mark.skipif(not URL, reason="Set SARALPAY_URL to test a running demo")
+pytestmark = pytest.mark.skipif(not URL, reason="Set SARALPAY_URL to test a running copy")
 INBOX = os.environ.get("SARALPAY_INBOX", "http://127.0.0.1:8025")
 ENV = Path(__file__).parent.parent / "deploy" / ".env"
 
 
 def newest_email(to, subject):
-    """The text of the newest email in the pretend inbox."""
+    """The text of the newest email in the test inbox."""
     query = quote(f'to:"{to}" subject:"{subject}"')
     for _ in range(20):
         with build_opener().open(f"{INBOX}/api/v1/search?query={query}", timeout=10) as found:
@@ -86,7 +88,7 @@ def passwords():
 
 @pytest.fixture(scope="module")
 def owner(passwords):
-    person = Person("owner@example.com", passwords["DEMO_OWNER_PASSWORD"])
+    person = Person("owner@example.com", passwords["OWNER_PASSWORD"])
     # An interrupted test run can leave a month approved, which blocks approving another
     _, body = person.request('/api/resource/SaralPay%20Pay%20Run?filters={"status":"Approved"}')
     for run in json.loads(body)["data"]:
@@ -97,7 +99,7 @@ def owner(passwords):
 
 @pytest.fixture(scope="module")
 def accountant(passwords):
-    return Person("accountant@example.com", passwords["DEMO_ACCOUNTANT_PASSWORD"])
+    return Person("accountant@example.com", passwords["ACCOUNTANT_PASSWORD"])
 
 
 def month_after(month):
@@ -142,7 +144,7 @@ def add_person(who, month, **fields):
 
 
 def prepare(who, month):
-    """The demo employees are in every month. Fill in Imran's UAN, and the earlier pay of anyone who owes income tax."""
+    """The sample employees are in every month. Fill in Imran's UAN, and the earlier pay of anyone who owes income tax."""
     state = who.ok("get_state", month=month)
     for p in state["employees"]:
         if p["id"] in state["in_month"] and not p["uan"]:
@@ -169,7 +171,7 @@ def test_page_allows_only_its_own_scripts(owner):
     with owner.opener.open(URL + "/saralpay", timeout=30) as page:
         policy, html = page.headers["Content-Security-Policy"], page.read().decode()
     nonce = re.search(r"script-src 'self' 'nonce-([\w-]+)'", policy)[1]
-    assert html.count("<script nonce=") == 1 and f'nonce="{nonce}"' in html
+    assert html.count("<script nonce=") == html.count(f'nonce="{nonce}"') == 2
     assert "default-src 'none'" in policy and "frame-ancestors 'none'" in policy
 
 
@@ -283,8 +285,8 @@ def test_approve_lock_pay_and_history(owner, accountant, month):
     )
     assert (state["epf_challan"], state["esic_challan"]) == ("TRRN1", "C1")
     assert [(e["who"], e["to"]) for e in state["history"]] == [
-        ("Demo Owner", "Paid"),
-        ("Demo Owner", "Approved"),
+        ("Owner", "Paid"),
+        ("Owner", "Approved"),
     ]
 
 
@@ -573,7 +575,7 @@ def test_accountant_cannot_export_or_reach_secrets(accountant):
 
 
 def test_saving_needs_the_csrf_token(passwords):
-    person = Person("accountant@example.com", passwords["DEMO_ACCOUNTANT_PASSWORD"])
+    person = Person("accountant@example.com", passwords["ACCOUNTANT_PASSWORD"])
     person.token = ""
     assert person.call("save_entries", month="2026-10", entries={})[0] == 400
 
@@ -584,7 +586,7 @@ def people(who, method, **data):
 
 
 def sign_up(email):
-    data = {"email": email, "full_name": "New Person", "redirect_to": ""}
+    data = {"email": email, "full_name": "Siobhan O'Brien", "redirect_to": ""}
     return Person().request("/api/method/frappe.core.doctype.user.user.sign_up", data)
 
 
@@ -592,7 +594,13 @@ def test_new_person_signs_up_and_waits_for_an_admin(owner, accountant):
     email, password = f"new{random.randint(10**8, 10**9)}@example.com", "Correct-horse-battery-7"
     status, body = sign_up(email)
     assert status == 200 and json.loads(body)["message"][0] == 1
+    assert "cannot send real email yet" in json.loads(body)["message"][1]  # the tests use the test inbox
     assert sign_up(email)[1] == body  # does not reveal that the account exists
+
+    def unconfirmed():
+        return next(a for a in people(owner, "accounts")[1]["message"] if a["id"] == email)
+
+    assert unconfirmed()["name"] == "Siobhan O'Brien" and not unconfirmed()["confirmed"]
     key = re.search(r"update-password\?key=(\w+)", newest_email(email, ""))[1]
     newcomer = Person()
     answer = newcomer.request(
@@ -602,6 +610,9 @@ def test_new_person_signs_up_and_waits_for_an_admin(owner, accountant):
     page = newcomer.request("/saralpay")[1].decode()
     assert "waiting for approval" in page and "csrf_token" not in page
     assert newcomer.request("/api/method/saralpay.api.get_state?month=2026-12")[0] == 403
+    leaving = Person(None)
+    leaving.opener = newcomer.opener
+    leaving.token = re.search(r'data-token="(\w+)"', page)[1]  # the page's Sign out button uses this
     assert newcomer.request("/api/resource/SaralPay%20Employee")[0] == 403
 
     assert people(accountant, "accounts")[0] == 403
@@ -610,6 +621,9 @@ def test_new_person_signs_up_and_waits_for_an_admin(owner, accountant):
     assert account["access"] == "" and account["confirmed"]
     assert people(owner, "set_access", user=email, access="Accountant")[0] == 200
     assert "approved" in newest_email(email, "You can now use SaralPay")
+
+    assert leaving.request("/api/method/logout", {})[0] == 200
+    assert "waiting for approval" not in newcomer.request("/saralpay")[1].decode()
 
     approved = Person(email, password)  # asks for a code now
     assert approved.ok("get_state", month="2026-12")["user"]["is_admin"] is False
@@ -632,6 +646,21 @@ def test_admin_invites_but_cannot_change_own_or_server_accounts(owner):
     assert people(owner, "invite", email=email, full_name="Invited", access="Accountant")[0] == 200
     assert "update-password?key=" in newest_email(email, "")
     assert people(owner, "invite", email=email, full_name="Invited", access="Accountant")[0] == 417
+    first = re.search(r"key=(\w+)", newest_email(email, "Set your SaralPay password"))[1]
+    assert people(owner, "send_link", user=email)[0] == 200
+    for _ in range(20):
+        second = re.search(r"key=(\w+)", newest_email(email, "Set your SaralPay password"))[1]
+        if second != first:
+            break
+        time.sleep(0.5)
+    path = "/api/method/frappe.core.doctype.user.user.update_password"
+    password = {"new_password": "Correct-horse-battery-7"}
+    Person().request(path, {"key": first, **password})
+    assert not next(a for a in people(owner, "accounts")[1]["message"] if a["id"] == email)["confirmed"]
+    assert Person().request(path, {"key": second, **password})[0] == 200
+    assert people(owner, "send_link", user=email)[0] == 417  # they have a password now
+    assert people(owner, "send_link", user="Administrator")[0] == 417
+    assert people(owner, "invite", email="x" + email, full_name="<b>x</b>", access="Accountant")[0] == 417
     assert people(owner, "set_access", user="owner@example.com", access="Accountant")[0] == 417
     assert people(owner, "set_enabled", user="Administrator", enabled=False)[0] == 417
     people(owner, "set_enabled", user=email, enabled=False)
@@ -639,7 +668,105 @@ def test_admin_invites_but_cannot_change_own_or_server_accounts(owner):
 
 def test_wrong_code_is_refused(passwords):
     person = Person()
-    details = {"usr": "owner@example.com", "pwd": passwords["DEMO_OWNER_PASSWORD"]}
+    details = {"usr": "owner@example.com", "pwd": passwords["OWNER_PASSWORD"]}
     first = json.loads(person.request("/api/method/login", details)[1])
     assert person.request("/api/method/login", {"otp": "000000", "tmp_id": first["tmp_id"]})[0] == 401
     assert person.request("/api/method/saralpay.api.get_state?month=2026-12")[0] == 403
+
+
+def import_file(who, method, name, content, month):
+    data = {"name": name, "content": base64.b64encode(content).decode(), "month": month}
+    status, body = who.request(f"/api/method/saralpay.imports.{method}", data)
+    return status, json.loads(body)
+
+
+def csv_file(*lines):
+    return "\n".join(lines).encode()
+
+
+def test_import_shows_every_mistake_and_saves_nothing(accountant, month):
+    before = len(accountant.ok("get_state", month=month)["employees"])
+    content = csv_file(
+        "Name,Basic Salary,DOJ,UAN,Gender,IFSC,Bank Account,Shoe size",
+        f"Right Person {month},20000,01/02/2024,,F,,,7",
+        "No Pay,,31/02/2024,123,x,WRONG,1.00012E+11,8",
+        "Bad Branch,15000,,,,WRONG,,9",
+        f"right person {month},9000,,,,,,9",
+        ",5000,,,,,,",
+        "Imran Shaikh,6000,,,,,,",
+    )
+    status, body = import_file(accountant, "check", "people.csv", content, month)
+    assert status == 200, body
+    answer = body["message"]
+    right, no_pay, branch, twin, nameless, known = [" ".join(r["problems"]) for r in answer["rows"]]
+    assert right == "" and answer["rows"][0]["joined_on"] == "2024-02-01"  # day first
+    for words in (
+        "Basic is missing",
+        "Joined on must be a date",
+        "12 digits",
+        "Female, Male",
+        "digits are lost",
+        "IFSC",
+    ):
+        assert words in no_pay
+    assert "IFSC" in branch and "same person as row 2" in twin
+    assert nameless == "Full name is missing." and "Already in SaralPay" in known
+    assert answer["ignored"] == ["Shoe size"] and answer["wrong"] == 5
+
+    status, body = import_file(accountant, "save", "people.csv", content, month)
+    assert status == 417 and "Nobody was added" in str(body)
+    assert len(accountant.ok("get_state", month=month)["employees"]) == before
+
+
+def test_import_from_the_template(accountant, month):
+    openpyxl = pytest.importorskip("openpyxl")
+    status, empty = accountant.request("/api/method/saralpay.imports.template?month=")
+    assert status == 200
+    book = openpyxl.load_workbook(io.BytesIO(empty))
+    sheet = book["Employees"]
+    column = {cell.value: cell.column for cell in sheet[1]}
+    number = str(random.randint(10**9, 10**10 - 1))
+    person = {
+        "Full name": f"Template Person {number}", "Basic": "₹ 1,20,000.50", "HRA": 5000, "UAN": int("10" + number),
+        "Joined on": datetime(int(month[:4]), int(month[5:]), 1), "Last working day": f"28/{month[5:]}/{month[:4]}",
+        "Bank account number": "000123456789", "IFSC": "test0000001", "PAN": "abcpe1234f", "EPF member": "no",
+        "Taxable pay this tax year not in SaralPay": 100000,
+    }  # fmt: skip
+    for heading, value in person.items():
+        sheet.cell(2, column[heading], value)
+    saved = io.BytesIO()
+    book.save(saved)
+    status, body = import_file(accountant, "check", "people.xlsx", saved.getvalue(), month)
+    assert status == 200 and body["message"]["wrong"] == 0, body
+    status, body = import_file(accountant, "save", "people.xlsx", saved.getvalue(), month)
+    assert status == 200, body
+    added = next(p for p in body["message"]["employees"] if p["employee_name"] == person["Full name"])
+    assert (added["basic"], added["uan"], added["ifsc"]) == (120000.5, "10" + number, "TEST0000001")
+    assert (added["bank_last4"], added["pan_last4"]) == ("6789", "234F")
+    assert (added["epf_member"], added["eps_member"], added["outside_salary"]) == (0, 1, 100000)
+    again = import_file(accountant, "check", "people.xlsx", saved.getvalue(), month)[1]["message"]
+    assert "Already in SaralPay" in again["rows"][0]["problems"][0]
+
+    # A formula that Excel never worked out, and a number too long for Excel
+    sheet.cell(2, column["Basic"], "=1+1")
+    sheet.cell(2, column["Bank account number"], 1234567890123456789)
+    saved = io.BytesIO()
+    book.save(saved)
+    problems = import_file(accountant, "check", "people.xlsx", saved.getvalue(), month)[1]["message"]["rows"][
+        0
+    ]
+    assert "Excel error" in str(problems) and "too long for an Excel number" in str(problems)
+
+
+def test_import_refuses_other_files(owner, month):
+    for name, content, text in (
+        ("people.xls", b"x", "save an older"),
+        ("people.xlsx", b"not excel", "cannot be read"),
+        ("people.csv", b"Name,Town\nA,B", "missing: basic"),
+        ("people.csv", b"Name,Basic,Employee name\nA,1,B", "two columns"),
+        ("people.csv", b"Name,Basic", "no employees"),
+        ("people.csv", b"Name,Basic\n" + b"A,1\n" * 501, "more than 500"),
+    ):
+        status, body = import_file(owner, "check", name, content, month)
+        assert status == 417 and text in str(body).lower(), (name, body)
+    assert import_file(Person(), "check", "people.csv", b"Name,Basic\nA,1", month)[0] == 403

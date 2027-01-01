@@ -1,7 +1,9 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
-import { Badge, Button, Dialog, FormControl, TextInput, toast } from 'frappe-ui'
+import { Badge, Button, Dialog, FormControl, TextInput } from 'frappe-ui'
+import { toast } from '../motion/toast'
 import ExplainLines from './ExplainLines.vue'
+import DrawnTick from '../motion/DrawnTick.vue'
 import { leavingReasons, zeroDayReasons } from '../reasons'
 import { act, changeMonth, inr, isAdmin, leaving, locked, needFixing, people, slipOf, stages, status, store, unsaved } from '../store'
 
@@ -70,6 +72,14 @@ async function change(action) {
   }
   working.value = false
 }
+const blockers = computed(() => {
+  if (!isAdmin.value || locked.value) return ''
+  if (!people.value.length) return 'There is no one to pay in this month.'
+  const reasons = []
+  if (needFixing.value) reasons.push(`fix the items marked “Fix” for ${needFixing.value} ${needFixing.value === 1 ? 'person' : 'people'}`)
+  if (leaversToFix.value) reasons.push('complete Leaving ESIC below')
+  return reasons.length ? `Before you can approve: ${reasons.join(', and ')}.` : ''
+})
 const advance = () => change(locked.value ? 'mark_paid' : 'approve')
 
 const fromAttendance = (id) => store.entries[id].attendance.some(Boolean)
@@ -105,7 +115,7 @@ function move(event, row, column) {
     <div class="flex gap-2 pb-1">
       <Badge v-for="(stage, i) in stages" :key="stage" :label="stage" :theme="i <= stages.indexOf(status) ? 'blue' : 'gray'" />
     </div>
-    <p class="pb-1 text-sm text-slate-600" aria-live="polite">
+    <p class="pb-1 text-sm text-muted" aria-live="polite">
       {{ locked ? '' : store.saving || unsaved ? 'Saving…' : 'All changes saved' }}
     </p>
     <div v-if="isAdmin" class="ml-auto flex gap-2">
@@ -119,26 +129,30 @@ function move(event, row, column) {
         @click="confirming = true"
       />
     </div>
-    <p v-else class="ml-auto pb-1 text-sm text-slate-600">An admin approves and pays.</p>
+    <p v-else class="ml-auto pb-1 text-sm text-muted">An admin approves and pays.</p>
   </div>
-  <p v-if="needFixing" class="mb-3 text-sm text-red-700">
-    Fix the items marked “Fix” for {{ needFixing }} {{ needFixing === 1 ? 'person' : 'people' }} before approving.
+  <p v-if="locked" class="mb-3 flex items-center gap-2 text-sm text-good">
+    <DrawnTick :key="status" />{{ status === 'Paid' ? 'Paid. These amounts are final.' : 'Approved. The amounts are locked.' }}
+  </p>
+  <p v-else-if="blockers" class="mb-3 text-sm text-bad">{{ blockers }}</p>
+  <p v-else-if="needFixing" class="mb-3 text-sm text-bad">
+    Fix the items marked “Fix” for {{ needFixing }} {{ needFixing === 1 ? 'person' : 'people' }} before an admin can approve.
   </p>
 
   <p v-if="leaving.length" class="note note-check mb-3">
     <strong>Leaving this month:</strong> {{ leaving.map((p) => p.employee_name).join(', ') }}. Their pay includes a final
-    settlement. <button class="underline underline-offset-4" @click="$emit('go', 'Final settlement')">Open Final settlement</button>
+    settlement. <button class="link" @click="$emit('go', 'Final settlement')">Open Final settlement</button>
   </p>
 
   <section v-if="leavers.length" class="card mb-3">
     <h2 class="font-semibold">Leaving ESIC</h2>
-    <p class="mb-2 text-sm text-slate-600">
+    <p class="mb-2 text-sm text-muted">
       Their last working day was last month, so this month’s ESIC file tells ESIC that they have left.
     </p>
-    <div v-for="x in leavers" :key="x.id ?? x.name" class="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] py-2 text-sm">
+    <div v-for="x in leavers" :key="x.id ?? x.name" class="flex flex-wrap items-center justify-between gap-3 border-t border-line py-2 text-sm">
       <div>
         <span class="font-medium">{{ x.name }}</span>, last day {{ x.last_day }}
-        <p v-for="problem in x.problems" :key="problem" class="text-red-700">{{ problem }}</p>
+        <p v-for="problem in x.problems" :key="problem" class="text-bad">{{ problem }}</p>
       </div>
       <span v-if="locked">{{ leavingReasons.find((r) => r.value === x.reason)?.label }}</span>
       <FormControl
@@ -156,16 +170,16 @@ function move(event, row, column) {
   <div v-if="!people.length" class="card">No one to pay in this month. Add employees in Set up.</div>
   <div v-else class="card isolate overflow-auto !p-0" :aria-busy="store.saving">
     <table class="w-full min-w-[1160px] text-sm">
-      <thead class="bg-slate-100">
+      <thead class="bg-soft">
         <tr>
-          <th class="left-0 z-10 w-60 md:sticky bg-slate-100 p-2 text-left">Employee</th>
+          <th class="left-0 z-10 w-60 md:sticky bg-soft p-2 text-left">Employee</th>
           <th v-for="[key, label] in inputs" :key="key" class="num p-2">{{ label }}</th>
           <th v-for="(_, name) in columns" :key="name" class="num p-2">{{ name }}</th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(person, i) in people" :key="person.id" class="border-t border-[#E2E8F0] align-top">
-          <td class="left-0 z-10 w-60 md:sticky min-w-60 space-y-2 bg-white p-2">
+        <tr v-for="(person, i) in people" :key="person.id" class="border-t border-line align-top">
+          <td class="left-0 z-10 w-60 md:sticky min-w-60 space-y-2 bg-panel p-2">
             <div class="font-medium">{{ person.employee_name }}</div>
             <p
               v-for="w in slipOf(person.id)?.warnings"
@@ -224,7 +238,7 @@ function move(event, row, column) {
       </tbody>
     </table>
   </div>
-  <p class="mt-2 text-sm text-slate-600">
+  <p class="mt-2 text-sm text-muted">
     Select any amount to see how it was worked out. Unpaid days come from Attendance for anyone marked there.
   </p>
 
