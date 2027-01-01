@@ -12,7 +12,7 @@ x-app: &app
 
 services:
   db:
-    image: mariadb:11.8
+    image: mariadb:13.1
     restart: unless-stopped
     command:
       - --character-set-server=utf8mb4
