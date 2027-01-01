@@ -12,7 +12,7 @@ and which dated rule it came from. Built first for Maharashtra.
 | --- | --- |
 | ![Pay run showing the working behind one amount](docs/images/explain.png) | ![Payslips, one card per employee](docs/images/payslips.png) |
 | **Import that lists every mistake** | **Dark mode** |
-| ![Import showing mistakes by row](docs/images/import.png) | ![Set up page in dark mode](docs/images/dark.png) |
+| ![Import showing mistakes by row](docs/images/import.png) | ![Dashboard in dark mode](docs/images/dark.png) |
 
 All the people and amounts shown are made up.
 
