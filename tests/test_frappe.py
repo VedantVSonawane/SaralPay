@@ -662,7 +662,7 @@ def test_import_shows_every_mistake_and_saves_nothing(accountant, month):
     content = csv_file(
         "Name,Basic Salary,DOJ,UAN,Gender,IFSC,Bank Account,Shoe size",
         f"Right Person {month},20000,01/02/2024,,F,,,7",
-        "No Pay,,31/02/2024,123,x,,1.00012E+11,8",
+        "No Pay,,31/02/2024,123,x,WRONG,1.00012E+11,8",
         "Bad Branch,15000,,,,WRONG,,9",
         f"right person {month},9000,,,,,,9",
         ",5000,,,,,,",
@@ -679,6 +679,7 @@ def test_import_shows_every_mistake_and_saves_nothing(accountant, month):
         "12 digits",
         "Female, Male",
         "digits are lost",
+        "IFSC",
     ):
         assert words in no_pay
     assert "IFSC" in branch and "same person as row 2" in twin

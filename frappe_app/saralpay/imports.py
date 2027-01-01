@@ -290,12 +290,16 @@ def _same(a: dict, b: dict) -> bool:
     )
 
 
-def _add(values: dict, year: str) -> str:
-    """Add one person. Returns what is wrong, if anything."""
+def _employee(values: dict, year: str):
     doc = frappe.new_doc("SaralPay Employee")
     doc.update(values)
     if TAX & set(values):
         doc.tax_year = year
+    return doc
+
+
+def _add(doc) -> str:
+    """Add one person. Returns what is wrong, if anything."""
     try:
         doc.insert()
     except frappe.ValidationError as problem:
@@ -340,6 +344,8 @@ def _run(name: str, content: str, month: str) -> dict:
         for field in ("employee_name", "basic"):
             if field not in values and not any(p.startswith(HEADING[field]) for p in problems):
                 problems.append(_("{0} is missing.").format(HEADING[field]))
+        if values.get("basic") == 0:
+            problems.append(_("Basic must be above zero."))
         if twin := next((e for e in existing if _same(person, e)), None):
             problems.append(
                 _(
@@ -357,7 +363,9 @@ def _run(name: str, content: str, month: str) -> dict:
                 notes.append(_("Same bank account as row {0}.").format(accounts[account]))
             accounts.setdefault(account, number)
         earlier.append({**person, "row": number})
-        if not problems and (problem := _add(values, year_of(month))):
+        doc = _employee(values, year_of(month))
+        problems += doc.problems()
+        if not problems and (problem := _add(doc)):
             problems.append(problem)
         answers.append(
             {
